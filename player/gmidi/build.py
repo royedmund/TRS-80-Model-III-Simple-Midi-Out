@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Two-pass assembler for GMIDI source; compatible with original build_midisd.py."""
 from pathlib import Path
-import re,csv,struct
+import re,csv,struct,sys
 root=Path(__file__).resolve().parent
-lines=(root/'GMIDI.ASM').read_text(encoding='utf-8').splitlines()
+name=sys.argv[1].upper() if len(sys.argv)>1 else 'GMIDI'
+assert name in ('GMIDI','PICOMIDI')
+lines=(root/(name+'.ASM')).read_text(encoding='utf-8').splitlines()
 symbols={}; origin=0x6000
 r8={r:i for i,r in enumerate(['b','c','d','e','h','l','(hl)','a'])}
 r16={r:i for i,r in enumerate(['bc','de','hl','sp'])}
@@ -90,11 +92,11 @@ cmd=bytearray()
 for i in range(0,len(data),254):
  b=data[i:i+254];cmd+=bytes([1,(len(b)+2)&255])+struct.pack('<H',origin+i)+b
 cmd+=bytes([2,2])+struct.pack('<H',symbols['start'])
-(root/'GMIDI.CMD').write_bytes(cmd)
+(root/(name+'.CMD')).write_bytes(cmd)
 i=0;recovered=bytearray()
 while cmd[i]==1:
  n=cmd[i+1] or 256;addr=int.from_bytes(cmd[i+2:i+4],'little');assert addr==origin+len(recovered)
  recovered+=cmd[i+4:i+2+n];i+=2+n
 assert recovered==data and cmd[i:]==b'\x02\x02'+struct.pack('<H',origin)
-(root/'GMIDI.MAP').write_text('\n'.join(f'{v:04X} {k}' for k,v in sorted(symbols.items(),key=lambda x:x[1]))+'\n')
-print(f'Built GMIDI.CMD: {len(cmd)} bytes, load {origin:04X}-{origin+len(data)-1:04X}, entry {origin:04X}')
+(root/(name+'.MAP')).write_text('\n'.join(f'{v:04X} {k}' for k,v in sorted(symbols.items(),key=lambda x:x[1]))+'\n')
+print(f'Built {name}.CMD: {len(cmd)} bytes, load {origin:04X}-{origin+len(data)-1:04X}, entry {origin:04X}')

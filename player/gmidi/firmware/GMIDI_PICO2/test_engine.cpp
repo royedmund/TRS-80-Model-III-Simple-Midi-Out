@@ -38,5 +38,31 @@ int main(){
  reset();for(unsigned i=0;i<CAP+1;++i)receive(60,0);assert(state==FAULT);
  reset();input({0xf6,25,0xf3,3,0x90,60,0},0);pump(78000);pump(80000);
  assert(state==RAW);assert(wire.front()==0xfa);
- std::cout<<"PASS 9 engine cases\n";
+ // Compare identical event/tick sequence with and without compact empty groups.
+ for(uint8_t rate:{uint8_t(25),uint8_t(30)}){
+  auto song=[&](bool burst){
+   reset();input({0xf6,uint8_t(rate+(burst?64:0)),0xf2,3,0x90,60,100},0);
+   if(burst)input({0xf4,7},0);else for(int i=0;i<7;++i)input({0xf2,0},0);
+   input({0xf3,3,0x80,60,0},0);
+   // Sample at 100us; compare musical stream and pulse count, not exact
+   // timestamp: v1.1 burst has different queue-slew thresholds.
+   for(uint32_t now=0;now<600000;now+=100)pump(now,3);
+   assert(state==RAW&&!cleanupActive);return wire;
+  };
+  auto normal=song(false),burst=song(true);
+  auto music=[](std::vector<uint8_t> v){v.erase(std::remove(v.begin(),v.end(),0xf8),v.end());return v;};
+  assert(music(normal)==music(burst));
+  assert(std::count(normal.begin(),normal.end(),0xf8)==std::count(burst.begin(),burst.end(),0xf8));
+ }
+ reset();input({0xf6,89,0xf4},0);pump(100000);assert(wire.empty()&&runPending);
+ input({0},100000);assert(state==FAULT);
+ reset();input({0xf6,94,0xf4,9},0);assert(state==FAULT);
+ reset();input({0xf6,25,0xf4,8},0);assert(state==FAULT);
+ reset();input({0xf6,89,0xf4,8,0xfc},0);pump(0);assert(state==RAW&&count==0&&!picoBurst);
+ reset();input({0xf6,94,0xf4},0);input({0xfe},0);resetTransport();assert(!picoBurst&&!runPending&&state==RAW);
+ reset();input({0xf6,89},0);
+ for(unsigned i=0;i<CAP/8;++i)input({0xf4,8},0);
+ assert(count==CAP&&groups==CAP);
+ input({0xf4,8},0);assert(state==FAULT&&count==0);
+ std::cout<<"PASS 17 engine cases\n";
 }

@@ -1,4 +1,4 @@
-// GMIDI Pico 2 v1.0. Transport derived from Nano v0.5; native hardware adapter.
+// GMIDI Pico 2 v1.1. Transport derived from Nano v0.5; native hardware adapter.
 // Platform supplies midiWrite/midiReady/midiFlush/bridgeDelay/rxDiscard.
 #pragma once
 #include <cstdint>
@@ -14,7 +14,7 @@ uint8_t q[CAP];
 uint16_t head=0,tail=0,count=0,groups=0;
 uint32_t deadline=0,lastInput=0,period=40000;
 uint8_t frac=0;
-bool sx=false,terminateSx=false,waiting=false,panic=false;
+bool sx=false,terminateSx=false,waiting=false,cleanupActive=false;
 enum State:uint8_t {RAW,STREAM,DRAIN,FAULT}; State state=RAW;
 uint8_t panicCh=0,panicCC=0,panicByte=0,panicData=0;
 static bool due(uint32_t a,uint32_t b){return int32_t(a-b)>=0;}
@@ -29,7 +29,8 @@ static uint8_t tempoBytes=0;
 // internal token representation; wire tags never reach the DIN output.
 static bool framed=false, startPending=false, lengthPending=false, finalFrame=false;
 static uint8_t frameRemaining=0;
-static void resetDecoder(){framed=startPending=lengthPending=finalFrame=false;frameRemaining=0;tempoBytes=0;}
+static bool picoBurst=false, runPending=false;
+static void resetDecoder(){framed=startPending=lengthPending=finalFrame=false;frameRemaining=0;tempoBytes=0;picoBurst=runPending=false;}
 static uint32_t clockTempo=500000, clockPhase=0, pulseNumerator=0;
 static uint32_t activeLead=LEGACY_LEAD;
 static uint8_t highWater=5;
@@ -67,10 +68,10 @@ static bool serviceClock(uint32_t now){
  return true;
 }
 static void clearQueue(){head=tail=count=groups=0;waiting=false;}
-static void requestPanic(){resetDecoder();cancelClock();clearQueue();terminateSx|=sx;panic=true;panicCh=panicCC=panicByte=0;}
+static void requestPanic(){resetDecoder();cancelClock();clearQueue();terminateSx|=sx;cleanupActive=true;panicCh=panicCC=panicByte=0;}
 static void fail(){requestPanic();state=FAULT;}
 static void start(uint8_t b,uint32_t now){
- if(state!=RAW||count||sx||panic)requestPanic();else clearQueue();
+ if(state!=RAW||count||sx||cleanupActive)requestPanic();else clearQueue();
  resetDecoder();
  clockMode=clockProtocol=(b==0xf5||b==0xf4);clockArmed=clockRunning=false;clockPhase=0;clockTempo=500000;intervalNominal=0;tempoBytes=0;
  period=(b==0xfd||b==0xf5)?40000UL:33333UL;frac=0;
@@ -92,8 +93,12 @@ static void receive(uint8_t b,uint32_t now){
  if(b==0xfc){requestPanic();state=RAW;return;}
  if(b==0xf6){startPending=true;lastInput=now;return;}
  if(startPending){
-  startPending=false;if(b!=25&&b!=30){fail();return;}
-  start(b==25?0xf5:0xf4,now);framed=true;return;
+  startPending=false;
+  const bool burst=b==89||b==94;
+  if(b!=25&&b!=30&&!burst){fail();return;}
+  start((b==25||b==89)?0xf5:0xf4,now);framed=true;picoBurst=burst;
+  if(burst)highWater=12;
+  return;
  }
  if(framed){
   if(state==FAULT||state==DRAIN)return;
@@ -107,6 +112,13 @@ static void receive(uint8_t b,uint32_t now){
    if(b>=0xf1&&b!=0xf7){fail();return;}
    put(b);if(state!=FAULT&&!--frameRemaining)commitFrame();return;
   }
+  if(runPending){
+   runPending=false;
+   if(!b||b>8||b>CAP-count){fail();return;}
+   for(uint8_t i=0;i<b;++i)put(0xf8);
+   groups+=b;return;
+  }
+  if(picoBurst&&b==0xf4){runPending=true;return;}
   if(b==0xf1){tempoBytes=6;put(b);return;}
   if(b==0xf2||b==0xf3){finalFrame=b==0xf3;lengthPending=true;return;}
   fail();return;
@@ -135,7 +147,7 @@ static void sendMusic(uint8_t b){
 static void servicePanic(){
  if(terminateSx){midiWrite(0xf7);sx=terminateSx=false;return;}
  if(panicByte){midiWrite(panicByte==1?panicData:0);if(++panicByte==3)panicByte=0;return;}
- if(panicCh==16){panic=false;return;}
+ if(panicCh==16){cleanupActive=false;return;}
  static constexpr uint8_t cc[]={120,64,66,67,123};
  midiWrite(0xb0|panicCh);panicData=cc[panicCC++];panicByte=1;
  if(panicCC==5){panicCC=0;++panicCh;}
@@ -143,7 +155,7 @@ static void servicePanic(){
 static void service(uint32_t now){
  if(!midiReady())return;
  if(serviceClock(now))return;
- if(panic||terminateSx){servicePanic();return;}
+ if(cleanupActive||terminateSx){servicePanic();return;}
  if(state==FAULT)return;
  if(state!=RAW){
   if(clockMode&&!clockArmed&&groups&&due(now,deadline-2000UL)){
@@ -166,7 +178,7 @@ static void service(uint32_t now){
   --groups;uint32_t begin=deadline, nominal=period;
   if(period==33333UL&&++frac==3){++nominal;frac=0;}
   deadline+=nominal;
-  if(groups>highWater)deadline-=200;else if(groups<2)deadline+=200;
+  if(groups>highWater)deadline-=200;else if(!picoBurst&&groups<2)deadline+=200;
   clockInterval(begin,deadline,nominal);return;
  }
  if(state!=RAW&&b==0xfa){--groups;requestPanic();state=RAW;return;}sendMusic(b);
@@ -191,7 +203,7 @@ static void resetTransport(){
  // and discard stale RX data without resetting the microcontroller.
  resetDecoder();clearQueue();
 
- sx=terminateSx=panic=waiting=false;
+ sx=terminateSx=cleanupActive=waiting=false;
  panicCh=panicCC=panicByte=panicData=0;
  clockProtocol=clockMode=clockArmed=clockRunning=clockStop=false;
  clockTempo=500000;clockPhase=pulseNumerator=0;
