@@ -1,14 +1,14 @@
 # TRS-80 Model III — Universal General MIDI player
 
-**GMIDI v0.8 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable, one matching Nano firmware, one wiring diagram. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
+**GMIDI v0.9 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable, one matching Nano firmware, one wiring diagram. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
 
 ## Downloads and installation
 
-- [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,696 bytes; load 6000h–891Bh, entry 6000h.
+- [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,396 bytes; load 6000h–87F3h, entry 6000h.
 - [GMIDI Nano v0.5 firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) — **upload matching firmware**; default 9600 baud, NeoSWSerial library (Arduino Library Manager), classic ATmega328P Nano 5 V/16 MHz.
 - [Z80 source](player/gmidi/GMIDI.ASM), [assembler](player/gmidi/build.py), [software regression](player/gmidi/test_gmidi.js).
 
-Use Model III with 48 KB, LDOS 5.3.1 and FreHD. Import CMD in binary as GMIDI/CMD, place .MID files on FAT SD card, run GMIDI. Select a file and choose playback. Power-cycle bridge before first test. Start with RAW 9600, matching 25/30 Hz LDOS clock. No receiver detection.
+Use Model III with 48 KB, LDOS 5.3.1 and FreHD. Import CMD in binary as GMIDI/CMD, place .MID files on FAT SD card, run GMIDI. Select a file, then press ENTER to play. The first ENTER uses file-controlled initialization, RAW 9600 and 25 Hz; after choosing another mode or initialization, ENTER repeats those settings until exiting GMIDI. Format 1 prompts for conversion; ENTER tries RAM first. Power-cycle bridge before first test. Start with RAW 9600, matching 25/30 Hz LDOS clock. No receiver detection.
 
 ## Hardware
 
@@ -20,7 +20,8 @@ TRS-80 DB25 TX pin 2 to MAX3232 R1IN; pin 7 signal ground. R1OUT to Nano D10; Na
 
 | Key | Function |
 | --- | --- |
-| F | File-controlled initialisation (default; no injected GM reset) |
+| ENTER | Play with last selected mode and initialization (initial default: mode 2, file-controlled) |
+| F | File-controlled initialisation (initial default; no injected GM reset) |
 | G | GM1 System On |
 | H | GM2 System On |
 | 2 / 3 | RAW 9600, 25 / 30 Hz |
@@ -35,7 +36,7 @@ The playback screen shows file, original format, track count, selected initialis
 
 ## File handling and limitations
 
-Format 0 streams directly. Format 1 merges up to 16 tracks: A automatic RAM first, R RAM only, S SD creates /GMIDOUT.MID (never overwrites). Back up SD before conversion, remove incomplete output after interrupted conversion. RAM depends on LDOS HIGH$ and stack; SD conversion limited to 65535 input/output bytes. PPQN only, max individual delta/length 65535. No Format 2, SMPTE division, MIDI 2.0 UMP, arbitrary or split SysEx. Channel events and bank selections preserved; validated complete GM1/GM2 On/Off, broadcast master volume/fine tuning and restricted checksum-valid GS DT1 pass through. Other SysEx skipped. No guarantee that every standard MIDI file is playable, especially dense files or device-specific patches. Clock frames max 127 bytes. Serial 9600 8N1 ceiling is 960 bytes/s before protocol overhead. No ACK or flow control.
+Format 0 streams directly. Format 1 merges up to 16 tracks: ENTER/A automatic RAM first (S confirmation if fallback needed), R RAM only, S SD creates /GMIDOUT.MID (never overwrites). Back up SD before conversion, remove incomplete output after interrupted conversion. RAM depends on LDOS HIGH$ and stack; SD conversion limited to 65535 input/output bytes. PPQN only, max individual delta/length 65535. No Format 2, SMPTE division, MIDI 2.0 UMP, arbitrary or split SysEx. Channel events and bank selections preserved; validated complete GM1/GM2 On/Off, broadcast master volume/fine tuning and restricted checksum-valid GS DT1 pass through. Other SysEx skipped. No guarantee that every standard MIDI file is playable, especially dense files or device-specific patches. Clock frames max 127 bytes. Serial 9600 8N1 ceiling is 960 bytes/s before protocol overhead. No ACK or flow control.
 
 ## Standard demo files
 
@@ -54,7 +55,7 @@ Nano v0.5 uses FE to purge pending data, stop clock, terminate partial SysEx and
 
 ## Build and test
 
-From player/gmidi: `python build.py`, then `node test_gmidi.js`. 84 restricted software checks passed: 72 combinations of playback path, initialisation and transport including EOF return, four CLEAR/restart modes, UART failure, frozen guard, default file-controlled startup, four consecutive-song directory tests and explicit BREAK. Previous CMD reproduced byte-for-byte; new load records round-tripped. Prior hardware reports of no audio and CLEAR failure are not yet confirmed fixed on physical hardware. New Nano firmware has not been AVR-compiled or physically tested in this revision. No cycle-accurate timing or actual SD writes tested.
+From player/gmidi: `python build.py`, then `node test_gmidi.js`. 87 restricted software checks passed: 72 combinations of playback path, initialisation and transport including EOF return, four CLEAR/restart modes, UART failure, frozen guard, default file-controlled startup, four consecutive-song directory tests, explicit BREAK, ENTER repeat, ENTER automatic RAM conversion and changed-only dashboard assertions. Twelve further full-demo comparisons across modes 2, 6 and 8 matched v0.8 serial output and tick positions exactly. Previous CMD reproduced byte-for-byte; new load records round-tripped. Prior hardware reports of no audio and CLEAR failure are not yet confirmed fixed on physical hardware. Nano v0.5 firmware is unchanged; no AVR rebuild or new physical test was performed. No cycle-accurate timing or actual SD writes tested.
 
 ## Credits
 
@@ -63,3 +64,13 @@ MIT license. FreHD by Frédéric Vecoven ([project](https://www.vecoven.com/trs8
 ### v0.8 — End-of-file return
 
 Physical feedback showed Mode 9 ending normally at LDOS rather than returning to the browser. Natural EOF now sends the existing RAW cleanup or buffered final/drain marker, then returns to the same directory after a successful close. Buffered EOF includes a bounded 20-tick tail guard (not an acknowledgment). CLEAR remains immediate cancellation, BREAK exits; failures can still exit safely. Firmware v0.5 is unchanged. Mode 9 requires HOST_BAUD=19200, not the default 9600. Physical retest pending.
+
+### v0.9 — Performance and operation
+
+- Fast 32-bit track budget decrement: update just the low byte unless it borrows, preserving the original full-length validation.
+- Check keyboard at each event, sector refill and budget borrow instead of every input byte; long payload skips still poll at least once per 256 playback bytes. UART timeout and existing CLEAR/EOF safety retained.
+- Use a frame write cursor instead of recomputing each payload address and saving BC. Framing, running status and 127-byte cap unchanged.
+- Only changed channel fields are converted to text and written to video RAM. Keep all 16 channels and peak decay. Shared title/mode templates replace duplicated 64-byte rows; remove unused blanking routine. No new Nano protocol, firmware or wiring changes.
+- ENTER repeats the selected init/mode until GMIDI exits. First launch retains the conservative mode 2 default. ENTER/A tries RAM for Format 1; SD creation still needs explicit S.
+
+The CMD is 300 bytes smaller; loaded image is 296 bytes smaller (RAM arena moves from 891Ch to 87F4h). The physical UART ceiling is unchanged: 960 or 1920 host bytes/s before protocol overhead. No claims of doubled throughput or real latency improvement. See [benchmark notes](player/gmidi/PERFORMANCE.md) for reproducible mock counts. CLEAR still resets transport and silences channels without changing receiver mapping, as in v0.8; F/G/H controls startup.

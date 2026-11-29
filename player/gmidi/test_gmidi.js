@@ -2,7 +2,8 @@
 const fs=require('fs'),path=require('path');
 const cmd=Array.from(fs.readFileSync(path.join(__dirname,'GMIDI.CMD'))),sym=Object.fromEntries(fs.readFileSync(path.join(__dirname,'GMIDI.MAP'),'utf8').trim().split('\n').map(l=>{let [v,k]=l.split(' ');return [k,parseInt(v,16)]}));
 const assert=(v,m)=>{if(!v)throw Error(m)},eq=(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
-function cpu(mid,mode,stopAt=-1,scenario=null){
+function cpu(mid,mode,stopAt=-1,scenario=null,program=cmd,labels=sym){
+ const cmd=program,sym=labels;
  let m=new Uint8Array(65536),i=0;while(cmd[i]===1){let len=cmd[i+1]||256,addr=cmd[i+2]|cmd[i+3]<<8;m.set(cmd.slice(i+4,i+len+2),addr);i+=len+2}
  let pc=cmd[i+2]|cmd[i+3]<<8,sp=0xf000,r=new Uint8Array(8),z=false,c=false,keys=[49,0,mode.charCodeAt(0)],ki=0,output=[],timeline=[],consoleText="",pos=0,opened=false,port=0x20,size=0,st=0,resp=[],payload=[],status=0x58,dirDone=false,ticks=0,refreshes=0,closed=0;
  m[0x4288]=250;let high=scenario?.high??65535;m[0x4411]=high&255;m[0x4412]=high>>8;
@@ -105,3 +106,26 @@ assert(q.screen.some(x=>String.fromCharCode(...x).includes('100')),'peak display
 return checks;
 }
 console.log('PASS '+testSuite(cmd,sym,assert,eq,cpu,decodeFrames)+' cases');
+function benchmark(demos,old=null,oldSymbols=null){
+ const result=[];
+ for(const [name,mid] of demos)for(const mode of ['2','6','8']){
+  const q=cpu(mid,mode);
+  assert(q.consoleText.includes('End of MIDI file.')&&q.paths.length===2&&q.closed===1,'demo EOF '+name);
+  assert(q.draws<q.refreshes*48,'demo redraw reduction');
+  if(old){
+   const p=cpu(mid,mode,-1,null,old,oldSymbols);
+   assert(eq(q.output,p.output)&&eq(q.timeline,p.timeline)&&q.ticks===p.ticks,'baseline wire/tick mismatch '+name+' '+mode);
+   result.push({demo:name,mode,oldSteps:p.steps,newSteps:q.steps,oldDraws:p.draws,newDraws:q.draws,ticks:q.ticks,bytes:q.output.length});
+  }else result.push({demo:name,mode,steps:q.steps,draws:q.draws,ticks:q.ticks,bytes:q.output.length});
+ }
+ return result;
+}
+const demoNames=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'];
+const demoInputs=demoNames.map(n=>[n,Array.from(fs.readFileSync(path.join(__dirname,'demos',n+'.MID')))]);
+let baseline=null,baselineSymbols=null;
+if(process.argv.length>2){
+ assert(process.argv.length===4,'Usage: node test_gmidi.js [baseline.CMD baseline.MAP]');
+ baseline=Array.from(fs.readFileSync(process.argv[2]));
+ baselineSymbols=Object.fromEntries(fs.readFileSync(process.argv[3],'utf8').trim().split('\n').map(l=>{let [v,k]=l.split(' ');return [k,parseInt(v,16)]}));
+}
+for(const row of benchmark(demoInputs,baseline,baselineSymbols))console.log(JSON.stringify(row));
