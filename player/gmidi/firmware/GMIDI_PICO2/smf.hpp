@@ -1,4 +1,10 @@
-// Native SMF parser, no allocation, no merged copy. MIT.
+/**
+ * Read-only SMF Format 0/1 parser (PPQN only), MIT.
+ * Track cursors and running status independent; Event body borrows SRAM.
+ * Stable lowest-absolute-tick merge, ties by track index. O(tracks) per
+ * event, bounded to 64 tracks. validate() walks all events then reopens.
+ * No heap, disk access, or physical output in this module.
+ */
 #pragma once
 #include <cstdint>
 #include <cstddef>
@@ -10,8 +16,10 @@ struct Smf {
  unsigned nt=0;uint16_t ppqn=0,format=0;
  static uint32_t be(const uint8_t*p,unsigned n){uint32_t v=0;while(n--)v=v*256+*p++;return v;}
  static bool tag(const uint8_t*p,const char*s){for(int i=0;i<4;++i)if(p[i]!=uint8_t(s[i]))return false;return true;}
+ // At most four bytes; reject unterminated/truncated values.
  static bool vlq(Track&t,uint32_t&v){v=0;for(unsigned i=0;i<4;++i){if(t.p==t.end)return false;uint8_t b=*t.p++;v=v*128+(b&127);if(!(b&128))return true;}return false;}
  static bool prime(Track&t){uint32_t d;if(!vlq(t,d))return false;t.tick+=d;return true;}
+ // Validate header and track boundaries before reading events.
  bool open(const uint8_t*p,size_t size){
   nt=0;if(size<14||!tag(p,"MThd"))return false;uint32_t h=be(p+4,4);
   if(h<6||h>size-8)return false;
@@ -32,6 +40,7 @@ struct Smf {
   if(k<0)return 0;
   Track&t=tracks[k];e={};e.tick=t.tick;if(t.p==t.end)return -1;
   uint8_t s=*t.p++;
+  // Running status is track-local; metadata/SysEx clear it.
   if(s<128){if(!t.run)return -1;--t.p;s=t.run;}
   e.status=s;
   if(s<0xf0){
@@ -48,6 +57,7 @@ struct Smf {
    if(s==0xff&&e.meta==0x51&&(e.len!=3||!be(e.body,3)))return -1;
    if(s==0xff&&e.meta==0x2f){if(e.len||t.p!=t.end)return -1;t.live=false;return 1;}
   }
+  // Prime next absolute tick; track requires explicit EOT.
   return prime(t)?1:-1;
  }
  bool validate(const uint8_t*p,size_t n){
@@ -57,6 +67,8 @@ struct Smf {
 };
 // Exact rational tick -> microseconds with carried remainder. Split
 // multiplication to keep arbitrary legal VLQs within uint64_t.
+// Change tempo after advancing to the tempo event; carry remainder.
+// For MIDI Clock use ppqn*24 and event tick*24.
 struct SmfTime {
  uint64_t tick=0,us=0,rem=0;uint32_t tempo=500000;uint32_t ppqn=96;
  bool advance(uint64_t t){

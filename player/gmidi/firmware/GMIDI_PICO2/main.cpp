@@ -1,4 +1,9 @@
-// RP2350 native Pico SDK bridge. No Arduino or software UART dependency.
+/**
+ * Legacy burst bridge v1.2; not native-file protocol. MIT.
+ * UART0 GP1 RX, GP3 software RTS protects RX and playback queues;
+ * UART1 GP4 MIDI OUT. ISR fills ring; foreground owns engine state.
+ * No Arduino or software UART dependency.
+ */
 #include <cstdint>
 #include "pico/stdlib.h"
 #include "hardware/uart.h"

@@ -1,4 +1,13 @@
-// PICOMIDI 2.0 experimental native-file target. Separate from burst firmware.
+/**
+ * Native-file firmware for PICOFILE v2.0/v2.1 (RP2350 Pico 2). MIT.
+ * UART0 GP1 RX / GP0 TX at HOST_BAUD (8N1). GP3 software RTS:
+ * low = ready, high = pause, through MAX3232 to host CTS. GP2 reserved.
+ * UART1 GP4 MIDI OUT at 31250 baud. No Arduino or stdio UART.
+ * ISR and masked foreground share RX ring; foreground owns all parser
+ * and playback state. No allocation or second-core synchronization.
+ * Lifecycle: handshake, size/CRC, ACK blocks, validate, local playback,
+ * EOF/cancel/fault cleanup. Only solicited replies, heartbeat watchdog.
+ */
 #include "pico/stdlib.h"
 #include "hardware/uart.h"
 #include "hardware/irq.h"
@@ -9,6 +18,7 @@
 #ifndef HOST_BAUD
 #define HOST_BAUD 9600UL
 #endif
+// Original SMF retained in fixed SRAM; no merged file copy.
 static uint8_t file[FileCap];
 static Upload upload(file);
 static Smf smf;
@@ -23,12 +33,15 @@ static constexpr unsigned RxCap=4096;
 static volatile uint8_t rx[RxCap];
 static volatile unsigned head=0,tail=0;
 static volatile bool lost=false;
+// IRQ or interrupt-masked foreground entry. High-water RTS leaves
+// more than 1 KiB of ring headroom for in-flight bytes.
 static void drain(){
  auto*h=uart_get_hw(uart0);if(h->rsr&15){lost=true;h->rsr=0;}
  while(uart_is_readable(uart0)){uint32_t w=h->dr;unsigned n=(head+1)&(RxCap-1);
   if((w&0xf00)||n==tail){lost=true;continue;}rx[head]=uint8_t(w);head=n;}
  if(((head-tail)&(RxCap-1))>=3072)gpio_put(3,1);
 }
+// Read one byte; resume at the low-water threshold.
 static int readHost(){
  uint32_t irq=save_and_disable_interrupts();drain();int b=-1;
  if(head!=tail&&!lost){b=rx[tail];tail=(tail+1)&(RxCap-1);}
@@ -37,6 +50,8 @@ static int readHost(){
 }
 // Host polls a single response at a time; no async bytes to overflow its UART.
 static void reply(uint8_t b){uart_putc_raw(uart0,char(b));}
+// Bounded blocking cleanup only at EOF/cancel/fault; no GM remap.
+// Terminate partial SysEx before channel cleanup.
 static void silence(){
  // Finish already queued bytes, then explicit status for each channel.
  uart_tx_wait_blocking(uart1);
@@ -44,9 +59,11 @@ static void silence(){
  for(unsigned ch=0;ch<16;++ch)for(uint8_t c:{uint8_t(120),uint8_t(64),uint8_t(66),uint8_t(67),uint8_t(123)}){
   uart_putc_raw(uart1,char(0xb0|ch));uart_putc_raw(uart1,char(c));uart_putc_raw(uart1,0);}
 }
+// Preserve terminal status for later host polling; stop even on cable loss.
 static void stopSong(uint8_t s){playing=false;upload.reset();if(clockStarted){uart_putc_raw(uart1,char(0xfc));clockStarted=false;}silence();have=false;status=s;}
 static bool allowed(const Smf::Event&e){
- // Only complete universal GM1/GM2/Off and master volume/fine tuning.
+ // Complete universal GM1/GM2/Off, master volume/fine tuning and
+ // checksum-validated restricted Roland GS DT1; no arbitrary patch writes.
  if(e.status!=0xf0||e.len<2||e.body[e.len-1]!=0xf7)return false;
  if(e.len>128)return false;
  const uint8_t*p=e.body;for(uint32_t i=0;i+1<e.len;++i)if(p[i]&128)return false;
@@ -54,6 +71,9 @@ static bool allowed(const Smf::Event&e){
  return (e.len==5&&p[0]==0x7e&&p[2]==9&&p[3]>=1&&p[3]<=3)
  ||(e.len==7&&p[0]==0x7f&&p[1]==0x7f&&p[2]==4&&(p[3]==1||p[3]==3));
 }
+// Bounded scheduler step; time units are 1/24 of an SMF tick so MIDI
+// Clock and notes share the same rational tempo timeline. Check UART
+// readiness before each byte; no deep output FIFO.
 static void playback(){
  if(!playing)return;
  // bounded parser work per loop; no deep TX FIFO, poll host between bytes.
@@ -95,6 +115,7 @@ int main(){
   int b=readHost();uint64_t now=time_us_64();
   if(b>=0){lastRx=now;
    if(playing){if(b==0x18){stopSong(0x12);reply(status);}else if(b==0x3f)reply(status);}
+   // Validate the complete file before playing; pause host during validation.
    else if(upload.phase==Upload::Ready&&b==0x50){
     gpio_put(3,1);
     if(smf.validate(file,upload.size)){songTime={};songTime.ppqn=uint32_t(smf.ppqn)*24;have=false;nextPulse=0;clockStarted=false;startAt=time_us_64()+10000;playing=true;status=0x10;}
@@ -102,6 +123,7 @@ int main(){
    }else if(upload.phase==Upload::Idle&&b==0x3f)reply(status);
    else{uint8_t r=upload.byte(uint8_t(b));if(r)reply(r);}
   }
+  // Heartbeat is independent of song rests; incomplete uploads also expire.
   if(playing&&now-lastRx>3000000)stopSong(0x17);
   if(!playing&&upload.phase!=Upload::Idle&&now-lastRx>3000000){upload.reset();status=0x17;}
   playback();tight_loop_contents();

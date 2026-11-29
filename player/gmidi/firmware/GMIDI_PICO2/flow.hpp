@@ -2,6 +2,7 @@
 #include <cstdint>
 // Active-low RTS at TTL input to MAX3232. Hysteresis protects both
 // buffers, and prevents unbounded musical lookahead at low event density.
+// Pause on ANY high threshold; resume only when ALL low thresholds hold.
 struct FlowGate {
  bool paused=true;
  bool update(unsigned rx, unsigned queued, unsigned groups, bool resetting=false){

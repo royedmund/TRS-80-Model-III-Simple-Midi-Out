@@ -1,3 +1,11 @@
+/**
+ * Native upload state machine, hardware independent, MIT.
+ * A5 -> ACK; LE length + BE CRC -> ACK; each 42 block contains
+ * min(128, remaining) data bytes + BE CRC. 55 queries arena usage,
+ * 18 cancels at a block boundary. PLAY and heartbeat handled by native.cpp.
+ * 0 means no reply; CRC rejection discards transaction, no retry window.
+ * Caller owns FileCap-byte arena and timeout; validate before playback.
+ */
 #pragma once
 #include <cstdint>
 #include <cstddef>
