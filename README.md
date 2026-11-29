@@ -1,6 +1,6 @@
 # TRS-80 Model III — Universal MIDI OUT
 
-**PICOFILE v2.0** is the primary development version. The Model III browses the FreHD SD card and uploads the original Standard MIDI File to a Raspberry Pi Pico 2, which handles track merging, tempo and MIDI playback. The original Arduino Nano and Pico burst players remain available for existing hardware.
+**PICOFILE v2.1** is the primary development version. The Model III browses the FreHD SD card and uploads the original Standard MIDI File to a Raspberry Pi Pico 2, which handles track merging, tempo and MIDI playback. The original Arduino Nano and Pico burst players remain available for existing hardware.
 
 ## Current hardware — Pico 2 with bidirectional RS-232
 
@@ -22,7 +22,7 @@ Use a 3.3 V-compatible MAX3232 breakout exposing both drivers and receivers. GP3
 
 | TRS-80 executable | Bridge firmware | Description |
 | --- | --- | --- |
-| **[PICOFILE.CMD](player/gmidi/PICOFILE.CMD)** (3,041 bytes) | `picomidi_native_9600.uf2` or `picomidi_native_19200.uf2` | Recommended development target; complete file upload, CRC, acknowledgements and native timing |
+| **[PICOFILE.CMD](player/gmidi/PICOFILE.CMD)** (3,089 bytes) | `picomidi_native_9600.uf2` or `picomidi_native_19200.uf2` | Recommended development target; complete file upload, CRC, acknowledgements and native timing |
 | [PICOMIDI.CMD](player/gmidi/PICOMIDI.CMD) (10,750 bytes) | `gmidi_pico2_9600.uf2` or `gmidi_pico2_19200.uf2` (burst v1.2) | CTS-controlled bursts; Z80 timing and hybrid conversion retained |
 | [GMIDI.CMD](player/gmidi/GMIDI.CMD) (10,396 bytes) | [Original Nano v0.5](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) or compatible Pico burst firmware | Legacy one-way protocol |
 
@@ -35,7 +35,8 @@ Use a TRS-80 Model III with 48 KB, LDOS 5.3.1 and FreHD. Place original .MID fil
 | Control | Function |
 | --- | --- |
 | 1–9 | Select file from FreHD directory |
-| ENTER / D | Upload at 9600 baud |
+| ENTER | Upload using remembered baud (initial 9600) |
+| D | Upload at 9600 baud |
 | F | Upload at 19200 baud (matching UF2 required) |
 | P | Toggle CTS status polarity |
 | CLEAR during playback | Stop and return to current file list |
@@ -66,6 +67,10 @@ TRS-80 / FreHD → 128-byte CRC-checked blocks → Pico 2 SRAM → SMF track mer
 Each demo contains its own system-on message and uses channels 2–6 and 10. Use GM1/GS for Roland SC-55; the GAIA SH-01 supports GM2 PCM parts, with its selected native synth channel reserved. Configure the receiving synth accordingly.
 
 ## Build and validation
+
+**[Windows 11 setup and UF2 build guide](player/gmidi/firmware/GMIDI_PICO2/WINDOWS11.md)** · [Firmware source guide](player/gmidi/firmware/GMIDI_PICO2/SOURCE-GUIDE.md) · [PowerShell build script](player/gmidi/firmware/GMIDI_PICO2/build-windows.ps1).
+
+PICOFILE v2.1 passed 25 Z80 mock tests and reduced simulated instruction counts by approximately 30–35% on benchmark transfers while preserving the exact wire bytes. [Optimisation notes](player/gmidi/PICOFILE.md#picofile-v21-optimisation). Native firmware protocol is unchanged. The successful build below is the previous v2.0 package; its UF2s are compatible with the new CMD, but its bundled CMD is older. A new workflow build is required to package v2.1.
 
 All four RP2350 firmware profiles compiled, passed UF2 structural validation and were packaged successfully with the CMD files and SHA-256 checksums in [build 46267995254](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254). [Download firmware package (GitHub sign-in may be required)](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254/artifacts/15311924658). The workflow also reproduced all three Z80 CMD files and passed 87 GMIDI, 36 PICOMIDI and 13 PICOFILE mock checks, 23 Pico engine/flow cases and native parser/upload tests. Hardware playback, CTS polarity and actual MIDI timing remain unverified. For later builds see [Actions](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions).
 

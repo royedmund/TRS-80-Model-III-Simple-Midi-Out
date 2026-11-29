@@ -27,7 +27,13 @@ Use the [current bidirectional breadboard layout and exact connection table](../
 
 Both engines use hardware UARTs; no Arduino, NeoSWSerial or USB debug. MIDI DIN serialization and physical RS-232 rates remain limiting factors. Cleanup can cut synth tails.
 
+## Source documentation
+
+[Source guide](SOURCE-GUIDE.md) explains the modules, timing, interrupt ownership and protocol. Inline comments document the existing firmware behaviour. No wire protocol changes for PICOFILE v2.1.
+
 ## Build or download
+
+**[Windows 11 build guide](WINDOWS11.md)** includes official Pico VS Code extension setup, PowerShell build wrapper and WSL2 alternative.
 
 [GitHub Actions](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions) builds all four profiles, checks UF2 structure and packages them with checksums and Pico CMD files. Select a successful run and its GMIDI-Pico2-UF2 artifact.
 
@@ -41,7 +47,7 @@ cmake -S . -B build -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
-On Windows PowerShell set `$env:PICO_SDK_PATH = "C:\path\to\pico-sdk"`. Copy the matching UF2 from build/ to the BOOTSEL-mounted Pico drive. Start with 9600 baud. CLOCK_LEAD_US is a burst-only setting (40000–160000; default 80000).
+For Windows use the dedicated guide above. Copy the matching UF2 from build/ to the BOOTSEL-mounted Pico drive. Start with 9600 baud. CLOCK_LEAD_US is a burst-only setting (40000–160000; default 80000).
 
 ## Validation
 
@@ -52,7 +58,9 @@ g++ -std=c++17 -O2 -Wall -Wextra test_native.cpp -o test-native
 ./test-native
 ```
 
-All four RP2350 firmware profiles compiled, passed UF2 structural validation and were packaged successfully with the CMD files and SHA-256 checksums in [build 46267995254](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254). [Download firmware package (GitHub sign-in may be required)](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254/artifacts/15311924658). The workflow also reproduced all three Z80 CMD files and passed 87 GMIDI, 36 PICOMIDI and 13 PICOFILE mock checks, 23 Pico engine/flow cases and native parser/upload tests. Hardware playback, CTS polarity and actual MIDI timing remain unverified. For later builds see [Actions](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions).
+In the previous v2.0 package, all four RP2350 firmware profiles compiled, passed UF2 structural validation and were packaged successfully with the CMD files and SHA-256 checksums in [build 46267995254](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254). [Download firmware package (GitHub sign-in may be required)](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254/artifacts/15311924658). The workflow also reproduced all three Z80 CMD files and passed 87 GMIDI, 36 PICOMIDI and 13 PICOFILE mock checks, 23 Pico engine/flow cases and native parser/upload tests. Hardware playback, CTS polarity and actual MIDI timing remain unverified. For later builds see [Actions](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions).
+
+The prior native UF2s remain compatible with PICOFILE v2.1. The older artifact contains a v2.0 CMD; obtain the new CMD from the repository. Windows build instructions and wrapper have not been executed locally.
 
 ## References
 

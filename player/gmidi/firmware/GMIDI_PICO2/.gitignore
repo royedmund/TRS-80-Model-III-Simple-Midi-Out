@@ -1,2 +1,7 @@
 build*/
+dist/
 engine-test
+engine-test.exe
+test-native
+test-native.exe
+.vscode/
