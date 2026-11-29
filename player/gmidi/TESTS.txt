@@ -5,3 +5,5 @@ PASS eight framed full-song checks (SC55DEMO 2625 musical bytes; VELVET 7412), o
 PASS eight framed GM tests covering all 128 programs on all 16 channels with and without explicit GM System On.
 PASS BREAK all four clock modes and CLEAR from 19200 to 9600 restores legacy sender.
 Actual renamed executable was exercised in Z80/FreHD mock. No physical hardware test.
+
+2026-11-29: independent two-pass rebuild from current source exactly matches published CMD and MAP. No binary change. Owner reports Nano firmware compiles in Arduino IDE after installing NeoSWSerial; no compile log or SRAM report supplied. Physical playback remains unverified.

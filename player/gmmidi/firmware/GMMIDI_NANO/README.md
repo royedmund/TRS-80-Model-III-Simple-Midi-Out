@@ -22,3 +22,7 @@ Clock is generated locally by Nano at 24 pulses per quarter; MIDI Start/Stop gen
 The exact sketch (Git blob 5328885813a433a6fcf853dc27dbb1e465b0c4d1) was compiled with desktop g++ and mock Arduino, NeoSWSerial and SoftwareSerial APIs. 46 host checks across six build profiles passed: raw byte integrity, tempo change/193 clock pulses, legacy 160 ms, incomplete frame withholding and STOP, overflow recovery, backpressure, watchdog and RX ring wrap. At 80 ms, simulated first music 81.042 ms (9600) and 80.521 ms (19200) after the first start byte; at 40 ms/19200, 40.521 ms. These are ideal mock results, not hardware latency benchmarks. Real NeoSWSerial ISR sampling and AVR compilation remain to be tested. See [GMMIDI](../../README.md) for matching executable, [framed protocol](../../../../transport/PROTOCOL.md) for wire format.
 
 Credit: SlashDevin's NeoSWSerial library (external dependency, not redistributed), and the project's existing MIDICLOCK v0.2 / MIDISD v0.3 code.
+
+### Arduino IDE compilation update — 29 November 2026
+
+The owner confirmed that the sketch now compiles after installing NeoSWSerial through Arduino IDE. Actual SRAM/flash figures, upload and physical playback tests have not been reported.

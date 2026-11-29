@@ -145,7 +145,7 @@ To audition Piano 1 and Brass in an alternating original piece, run `MIDIPLAY PI
 
 ## General MIDI — GMMIDI / GMIDI v0.2 (experimental)
 
-[GMIDI.CMD short-name build](player/gmidi/GMIDI.CMD) — same optimised engine, run `GMIDI` from LDOS. [GMIDI source and instructions](player/gmidi/README.md).
+[GMIDI.CMD short-name build](player/gmidi/GMIDI.CMD) — same optimised engine, run `GMIDI` from LDOS. [GMIDI source and instructions](player/gmidi/README.md). Rebuild verified byte-for-byte on 29 November 2026; owner confirmed Nano firmware compilation after installing NeoSWSerial. Physical playback remains pending.
 
 [Download GMMIDI.CMD](player/gmmidi/GMMIDI.CMD) · [Documentation and validation](player/gmmidi/README.md)
 
