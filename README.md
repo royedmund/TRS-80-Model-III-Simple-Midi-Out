@@ -143,9 +143,9 @@ The player supports running status, tempo changes, note and controller messages,
 
 To audition Piano 1 and Brass in an alternating original piece, run `MIDIPLAY PIANOBRS/MID:0`. See the [historical demo documentation](player/README-v0.7.md#original-piano-and-brass-test-piece) for details and test results.
 
-## General MIDI — GMMIDI / GMIDI v0.2 (experimental)
+## General MIDI — GMIDI v0.3 / GMMIDI v0.2 (experimental)
 
-[GMIDI.CMD short-name build](player/gmidi/GMIDI.CMD) — same optimised engine, run `GMIDI` from LDOS. [GMIDI source and instructions](player/gmidi/README.md). Rebuild verified byte-for-byte on 29 November 2026; owner confirmed Nano firmware compilation after installing NeoSWSerial. Physical playback remains pending.
+[GMIDI.CMD v0.3](player/gmidi/GMIDI.CMD) — case-insensitive directory commands, CLEAR sends GM System On and resets Nano playback state (optional watchdog reboot). Requires [Nano v0.4 firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino). Run `GMIDI` from LDOS. [GMIDI source and instructions](player/gmidi/README.md). Rebuild verified byte-for-byte on 29 November 2026; owner confirmed Nano firmware compilation after installing NeoSWSerial. Physical playback remains pending.
 
 [Download GMMIDI.CMD](player/gmmidi/GMMIDI.CMD) · [Documentation and validation](player/gmmidi/README.md)
 

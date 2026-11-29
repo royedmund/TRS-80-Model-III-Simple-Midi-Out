@@ -1,4 +1,4 @@
-; GMIDI v0.2 — short-name build of GMMIDI v0.2 — General MIDI playback, derived from SC55PLAY v0.2.1.
+; GMIDI v0.3 — case-insensitive menu, CLEAR GM reset — General MIDI playback, derived from SC55PLAY v0.2.1.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Derived from the project's MIDIDRUM v0.3 and MIDISD v0.1, MIT license.
 ; Native Format 0, PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
@@ -835,6 +835,9 @@ or a
 jp z,closefile
 xor a
 ld (playing),a
+ld a,(return_flag)
+or a
+jp nz,clear_reset
 ld a,(buffered)
 or a
 jp z,raw_panic
@@ -858,6 +861,22 @@ finish_legacy:
 pop af
 finish_abort:
 call send
+jp closefile
+clear_reset:
+; FE is private host-to-Nano CLEAR token, never a musical byte in GMIDI.
+; The v0.4 firmware purges music, stops clock, sends GM System On,
+; flushes DIN and waits 100ms before logical reset or optional reboot.
+ld a,0xfe
+call send
+; Give even Optiboot reset time to finish before another file is selectable.
+; 150 LDOS ticks = 5s at 30Hz or 6s at 25Hz. No new TX during this wait.
+ld a,(0x4288)
+ld c,a
+reset_wait:
+ld a,(0x4288)
+sub c
+cp 150
+jp c,reset_wait
 jp closefile
 raw_panic:
 ld b,16
@@ -1164,16 +1183,16 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMIDI v0.2     ",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMIDI v0.3     ",13,"CLEAR: file list  BREAK: exit",13,0
 prompt: db 13,"RAW MIDI: 2=25Hz, 3=30Hz",13,"FAST NANO: 4=25Hz, 5=30Hz (v0.3 firmware)",13,"MIDI CLOCK: 6=25Hz, 7=30Hz (9600)",13,"FAST CLOCK: 8=25Hz, 9=30Hz (19200 FIRMWARE ONLY)",13,"CLEAR: file list  BREAK: exit",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file.",13,0
 stoppedmsg: db 13,"Playback stopped.",13,0
-clearmsg: db 13,"Returning to file list.",13,0
+clearmsg: db 13,"Returning to file list (GM reset if playing).",13,0
 usagemsg: db 13,"Usage: GMIDI (no filename)   ",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
-dash_title: db "TRS-80 MODEL III GMIDI V0.2 - GENERAL MIDI                      "
+dash_title: db "TRS-80 MODEL III GMIDI V0.3 - GENERAL MIDI                      "
 dash_help: db "PLAYING MIDI - CLEAR: FILE LIST  BREAK: EXIT - 16CH TX          "
 dash_ended: db "PLAYBACK ENDED - SEE STATUS BELOW                               "
 dash_columns: db "CH   PRG     BANK     PEAK      CH   PRG     BANK     PEAK      "
@@ -1433,6 +1452,13 @@ call checkbreak
 call 0x002b
 cp 1
 jp z,stop_playback
+; Fold only lowercase ASCII letters; numeric selections unchanged.
+cp 97
+jp c,sd_key_upper
+cp 123
+jp nc,sd_key_upper
+and 0xdf
+sd_key_upper:
 cp 78
 jp z,sd_next_page
 cp 82

@@ -1,9 +1,3 @@
-GMIDI v0.2 — 6233 bytes, entry 6000h, load 6000h–77F0h.
-Built by replacing four fixed-width UI strings in the existing GMMIDI v0.2 binary, with matching changes in assembly source; engine and addresses unchanged.
-PASS six legacy full-song checks, five CLEAR/BREAK checks, eight GM semantic-stream checks.
-PASS eight framed full-song checks (SC55DEMO 2625 musical bytes; VELVET 7412), original ticks and payload, UART E9h values EE/FF and all 16 dashboard labels.
-PASS eight framed GM tests covering all 128 programs on all 16 channels with and without explicit GM System On.
-PASS BREAK all four clock modes and CLEAR from 19200 to 9600 restores legacy sender.
-Actual renamed executable was exercised in Z80/FreHD mock. No physical hardware test.
-
-2026-11-29: independent two-pass rebuild from current source exactly matches published CMD and MAP. No binary change. Owner reports Nano firmware compiles in Arduino IDE after installing NeoSWSerial; no compile log or SRAM report supplied. Physical playback remains unverified.
+GMIDI v0.3 build: 6295 bytes, 6000h–782Eh, entry 6000h.
+PASS 6 legacy full-song, 5 CLEAR/BREAK and 8 GM semantic checks; 8 framed full-song and 8 framed GM contract checks; clock BREAK modes 6–9; uppercase/lowercase N/R/U; CLEAR token FE in all 8 playback modes. Mock only, not physical baud switching.
+Exact firmware Git blob 6f8bd63f59f2c948194eec12885d298150c2d147 tested with desktop g++ and Arduino API mocks at 9600/19200 x NeoSWSerial/SoftwareSerial. 38 meaningful passes (40 invocations including 2 no-op fallback ring checks). Raw, clock (193 pulses), legacy, incomplete, overflow, backpressure, watchdog timeout, Neo RX ring, CLEAR with queued music and active clock, CLEAR while SysEx open. Exact GM reset suffix, controller cleanup, simulated 100ms delay, empty FIFO and restart verified. True watchdog reboot branch not compiled or executed on AVR. Hardware verification pending.

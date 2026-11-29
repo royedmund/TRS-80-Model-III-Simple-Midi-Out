@@ -15,6 +15,7 @@ function cpu(mid,mode,stopAt=-1,scenario=null){
  for(let steps=0;steps<30000000;steps++){
   let p=pc;if(p===0x402d)return {output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds};
   if(p===0x002b){r[7]=keys[ki++]||0;pc=pop();continue}if(p===0x0033){consoleText+=String.fromCharCode(r[7]);pc=pop();continue}
+  if(p===sym.reset_wait)m[0x4288]++;
   if(p===sym.wait_loop){m[0x4288]++;ticks++;if(ticks===stopAt)m[0x3840]=4;if(scenario&&ticks===scenario.clear[clearAt]){m[0x3840]=scenario.both?6:2;clearAt++;clearHeld=3;}}
   if(scenario&&p===sym.wait_clear_release&&clearHeld>0){if(--clearHeld===0)m[0x3840]=0;}
   if(scenario&&scenario.breakDuringClose&&p===sym.close_for_browser&&!breakInjected){m[0x429f]=1;breakInjected=true;}
@@ -55,23 +56,23 @@ if(sym.wait_clear_release!==undefined){
  assert(eq(q.opens,["/SUB/TEST.MID","/SUB/NEXT.MID","/SUB/TEST.MID"]),"reopen names "+q.opens);
  assert(eq(q.paths,["/","/SUB","/SUB","/SUB"]),"same directory "+q.paths);
  assert(q.closed===3&&!q.opened&&q.port===0x20&&q.sp===0xf000,"balanced cleanup");
- let ends=q.output.map((x,i)=>x===252?i:-1).filter(i=>i>=0);
+ let ends=q.output.map((x,i)=>x===254?i:-1).filter(i=>i>=0);
  assert(ends.length===2&&q.output[0]===253&&q.output[ends[0]+1]===249,"buffered CLEAR markers");
  assert(eq(q.output.slice(ends[1]+1,-240),ref)&&eq(q.output.slice(-3),[191,120,0]),"raw restart exact music");
  clearResults.push("PASS repeated CLEAR in subdirectory, mode 4 -> 5 -> raw 2, full raw song exact, stack restored");
- // Raw CLEAR must send all 240 cleanup bytes, then next file starts in buffered mode.
+ // Raw CLEAR uses dedicated reset token, then next file starts in buffered mode.
  q=cpu(mid,"2",-1,{keys:[50,0,50,51,0,52],clear:[10]});
  assert(q.closed===2&&eq(q.opens,["/TEST.MID","/NEXT.MID"])&&q.port===0x20,"raw CLEAR opens "+q.opens);
- let at=q.output.indexOf(253);assert(at>=240&&eq(q.output.slice(at-3,at),[191,120,0])&&eq(q.output.slice(at+1,-1).filter(x=>x!==248),ref)&&q.output.at(-1)===250,"raw to buffered");
- clearResults.push("PASS raw CLEAR sends CC120, next buffered file exact with new START and END");
+ let at=q.output.indexOf(253);assert(at>0&&q.output[at-1]===254&&eq(q.output.slice(at+1,-1).filter(x=>x!==248),ref)&&q.output.at(-1)===250,"raw to buffered");
+ clearResults.push("PASS raw CLEAR sends dedicated GM reset, next buffered file exact with new START and END");
  q=cpu(mid,"4",-1,{keys:[50,0,52,1],clear:[10]});
- assert(q.closed===1&&q.output.at(-1)===252&&q.port===0x20&&q.opens.length===1,"BREAK from browser");
+ assert(q.closed===1&&q.output.at(-1)===254&&q.port===0x20&&q.opens.length===1,"BREAK from browser");
  clearResults.push("PASS BREAK exits after CLEAR returns to browser");
  q=cpu(mid,"4",-1,{keys:[50,0,52],clear:[10],both:true});
  assert(q.closed===1&&q.output.at(-1)===252&&q.paths.length===1,"simultaneous BREAK wins");
  clearResults.push("PASS simultaneous CLEAR/BREAK exits");
  q=cpu(mid,"4",-1,{keys:[50,0,52],clear:[10],breakDuringClose:true});
- assert(q.closed===1&&q.output.at(-1)===252&&q.paths.length===1,"latched BREAK during close");
+ assert(q.closed===1&&q.output.at(-1)===254&&q.paths.length===1,"latched BREAK during close");
  clearResults.push("PASS latched BREAK during CLEAR cleanup exits");
 }
 
@@ -175,8 +176,18 @@ for(let mode of ["6","7","8","9"]){
  let q=cpu(demos[0][1],mode,10);assert(q.output.at(-1)===252&&q.closed===1&&q.consoleText.includes("Playback stopped."),"clock BREAK");
 }
 let q=cpu(demos[0][1],"8",-1,{keys:[50,0,56,51,0,52],clear:[10]});
-assert(q.closed===2&&eq(q.baud,[255,238]),"CLEAR baud reset");let a=q.output.indexOf(252);assert(a>=0&&q.output[a+1]===253,"CLEAR legacy restart");
+assert(q.closed===2&&eq(q.baud,[255,238]),"CLEAR baud reset");let a=q.output.indexOf(254);assert(a>=0&&q.output[a+1]===253,"CLEAR legacy restart");
 clockResults.push("PASS clock BREAK all four modes; CLEAR from 19200 to 9600 restores legacy sender");
+// All lowercase and uppercase directory commands dispatch identically.
+for(let key of [78,110,82,114,85,117]){
+ let r=cpu(demos[0][1],"6",-1,{keys:[key,0,50,0,54],clear:[]});
+ assert(r.closed===1&&r.consoleText.includes("End of MIDI file."),"menu key "+key);
+}
+for(let mode of ["2","3","4","5","6","7","8","9"]){
+ let r=cpu(demos[0][1],mode,-1,{keys:[50,0,Number(mode)+48,1],clear:[10]});
+ assert(r.output.at(-1)===254&&r.closed===1,"CLEAR reset "+mode);
+}
+clockResults.push("PASS N/n R/r U/u and CLEAR token in all eight modes");
 return {results,wires,clearResults,gmResults,clockResults};
 }
 const dir=__dirname,cmd=Array.from(fs.readFileSync(path.join(dir,'GMIDI.CMD'))),sym=Object.fromEntries(fs.readFileSync(path.join(dir,'GMIDI.MAP'),'utf8').trim().split('\n').map(l=>{const [v,k]=l.split(' ');return [k,parseInt(v,16)]}));
