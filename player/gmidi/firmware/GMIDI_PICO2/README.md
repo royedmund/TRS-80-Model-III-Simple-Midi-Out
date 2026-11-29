@@ -56,7 +56,7 @@ g++ -std=c++17 -O2 -Wall -Wextra test_native.cpp -o test-native
 ./test-native
 ```
 
-The PICOFILE v2.1 [Ubuntu 24.04 CI build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269474660) completed successfully: all four RP2350 firmware profiles compiled, passed UF2 structural checks and were packaged with both Pico CMD files and SHA-256 checksums. All Z80 rebuild, regression and desktop firmware tests passed. [Download the v2.1 build package](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269474660/artifacts/15312994090) (GitHub sign-in may be required). Physical playback and CTS polarity remain unverified. Native Windows and Debian-specific builds have not been independently run.
+The PICOFILE v2.1 [Ubuntu 24.04 CI build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269837541) completed successfully: all four RP2350 firmware profiles compiled, passed UF2 structural checks and were packaged with both Pico CMD files and SHA-256 checksums. All Z80 rebuild, regression and desktop firmware tests passed. [Download the v2.1 build package](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269837541/artifacts/15313383916) (GitHub sign-in may be required). Physical playback and CTS polarity remain unverified. Native Windows and Debian-specific builds have not been independently run.
 
 The Windows and Linux wrappers are convenience scripts; they have not been executed against the target toolchains locally. The successful Ubuntu CI used equivalent direct CMake commands.
 

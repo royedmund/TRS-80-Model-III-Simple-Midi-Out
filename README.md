@@ -68,11 +68,11 @@ Each demo contains its own system-on message and uses channels 2–6 and 10. Use
 
 ## Build and validation
 
-**[Windows 11 setup and UF2 build guide](player/gmidi/firmware/GMIDI_PICO2/WINDOWS11.md)** · **[Ubuntu / Debian setup and UF2 build guide](player/gmidi/firmware/GMIDI_PICO2/LINUX.md)** · [Firmware source guide](player/gmidi/firmware/GMIDI_PICO2/SOURCE-GUIDE.md) · [PowerShell build script](player/gmidi/firmware/GMIDI_PICO2/build-windows.ps1).
+**[Windows 11 setup and UF2 build guide](player/gmidi/firmware/GMIDI_PICO2/WINDOWS11.md)** · **[Ubuntu / Debian setup and UF2 build guide](player/gmidi/firmware/GMIDI_PICO2/LINUX.md)** · [Firmware source guide](player/gmidi/firmware/GMIDI_PICO2/SOURCE-GUIDE.md) · [PowerShell build script](player/gmidi/firmware/GMIDI_PICO2/build-windows.ps1) · [Linux build script](player/gmidi/firmware/GMIDI_PICO2/build-linux.sh).
 
 PICOFILE v2.1 passed 25 Z80 mock tests and reduced simulated instruction counts by approximately 30–35% on benchmark transfers while preserving the exact wire bytes. [Optimisation notes](player/gmidi/PICOFILE.md#picofile-v21-optimisation). Native firmware protocol is unchanged. The current v2.1 package is available below.
 
-The PICOFILE v2.1 [Ubuntu 24.04 CI build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269474660) completed successfully: all four RP2350 firmware profiles compiled, passed UF2 structural checks and were packaged with both Pico CMD files and SHA-256 checksums. All Z80 rebuild, regression and desktop firmware tests passed. [Download the v2.1 build package](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269474660/artifacts/15312994090) (GitHub sign-in may be required). Physical playback and CTS polarity remain unverified. Native Windows and Debian-specific builds have not been independently run.
+The PICOFILE v2.1 [Ubuntu 24.04 CI build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269837541) completed successfully: all four RP2350 firmware profiles compiled, passed UF2 structural checks and were packaged with both Pico CMD files and SHA-256 checksums. All Z80 rebuild, regression and desktop firmware tests passed. [Download the v2.1 build package](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269837541/artifacts/15313383916) (GitHub sign-in may be required). Physical playback and CTS polarity remain unverified. Native Windows and Debian-specific builds have not been independently run.
 
 [Native Pico SDK build guide](player/gmidi/firmware/GMIDI_PICO2/README.md) · [GitHub Actions firmware artifacts](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions).
 
