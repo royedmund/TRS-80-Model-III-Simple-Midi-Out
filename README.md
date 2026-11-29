@@ -1,10 +1,10 @@
 # TRS-80 Model III — Universal General MIDI player
 
-**GMIDI v0.7 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable, one matching Nano firmware, one wiring diagram. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
+**GMIDI v0.8 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable, one matching Nano firmware, one wiring diagram. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
 
 ## Downloads and installation
 
-- [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,639 bytes; load 6000h–88E2h, entry 6000h.
+- [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,696 bytes; load 6000h–891Bh, entry 6000h.
 - [GMIDI Nano v0.5 firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) — **upload matching firmware**; default 9600 baud, NeoSWSerial library (Arduino Library Manager), classic ATmega328P Nano 5 V/16 MHz.
 - [Z80 source](player/gmidi/GMIDI.ASM), [assembler](player/gmidi/build.py), [software regression](player/gmidi/test_gmidi.js).
 
@@ -29,6 +29,7 @@ TRS-80 DB25 TX pin 2 to MAX3232 R1IN; pin 7 signal ground. R1OUT to Nano D10; Na
 | 8 / 9 | Experimental MIDI Clock 19200, 25 / 30 Hz; recompile Nano HOST_BAUD |
 | CLEAR | Stop and return to current file list |
 | BREAK | Stop and exit to LDOS |
+| End of song | Automatically return to current file list |
 
 The playback screen shows file, original format, track count, selected initialisation, channel program/bank/peak velocity, baud, tick frequency, clock setting, source and PPQN. Select G or H only when the receiver supports the mapping. File resets can still change the mapping. For hybrid native/GM2 music on Roland GAIA SH-01, set its native channel to the native part (e.g. channel 1); 15 PCM parts remain. SC-55 uses GM1/GS rather than GM2.
 
@@ -53,8 +54,12 @@ Nano v0.5 uses FE to purge pending data, stop clock, terminate partial SysEx and
 
 ## Build and test
 
-From player/gmidi: `python build.py`, then `node test_gmidi.js`. 79 restricted software checks passed: 72 combinations of playback path, initialisation and transport, four CLEAR/restart modes, UART failure, frozen guard and default file-controlled startup. Previous CMD reproduced byte-for-byte; new load records round-tripped. Prior hardware reports of no audio and CLEAR failure are not yet confirmed fixed on physical hardware. New Nano firmware has not been AVR-compiled or physically tested in this revision. No cycle-accurate timing or actual SD writes tested.
+From player/gmidi: `python build.py`, then `node test_gmidi.js`. 84 restricted software checks passed: 72 combinations of playback path, initialisation and transport including EOF return, four CLEAR/restart modes, UART failure, frozen guard, default file-controlled startup, four consecutive-song directory tests and explicit BREAK. Previous CMD reproduced byte-for-byte; new load records round-tripped. Prior hardware reports of no audio and CLEAR failure are not yet confirmed fixed on physical hardware. New Nano firmware has not been AVR-compiled or physically tested in this revision. No cycle-accurate timing or actual SD writes tested.
 
 ## Credits
 
 MIT license. FreHD by Frédéric Vecoven ([project](https://www.vecoven.com/trs80/trs80.html), [source](https://github.com/fvecoven/FreHDv1)); George Phillips for TRS-80/FreHD browser and reader references; Timothy Mann for EXPORT2 references; SlashDevin for NeoSWSerial (external dependency). [MIDI specifications](https://midi.org/). Original Git history retained; discontinued implementations are not part of the current branch.
+
+### v0.8 — End-of-file return
+
+Physical feedback showed Mode 9 ending normally at LDOS rather than returning to the browser. Natural EOF now sends the existing RAW cleanup or buffered final/drain marker, then returns to the same directory after a successful close. Buffered EOF includes a bounded 20-tick tail guard (not an acknowledgment). CLEAR remains immediate cancellation, BREAK exits; failures can still exit safely. Firmware v0.5 is unchanged. Mode 9 requires HOST_BAUD=19200, not the default 9600. Physical retest pending.

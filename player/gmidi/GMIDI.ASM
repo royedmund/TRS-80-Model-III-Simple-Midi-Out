@@ -1,4 +1,4 @@
-; GMIDI v0.7 - universal MIDI 1.0 player for Model III RS-232.
+; GMIDI v0.8 - universal MIDI 1.0 player for Model III RS-232.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Original project code, MIT license.
 ; Format 0 streaming; Format 1 hybrid RAM/SD conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
@@ -738,6 +738,7 @@ and 1
 ret z
 stop_playback:
 xor a
+ld (natural_end),a
 ld (return_flag),a
 ld hl,stoppedmsg
 jp finish
@@ -917,6 +918,9 @@ in a,(0xea)
 bit 6,a
 jp nz,send_ready
 djnz send_poll
+; A failed send must not be mistaken for successful EOF.
+xor a
+ld (natural_end),a
 ; Preserve browser return even if UART cleanup fails.
 ld a,(return_flag)
 or a
@@ -1030,6 +1034,22 @@ call send
     inc c
     djnz panic_loop
 closefile:
+; Natural EOF has already sent the final frame/legacy drain or RAW panic.
+; Set browser return only AFTER those operations, so EOF is not an abort.
+ld a,(natural_end)
+or a
+jp z,close_display
+xor a
+ld (natural_end),a
+ld a,1
+ld (return_flag),a
+ld a,(buffered)
+or a
+jp z,close_display
+; Give the bridge nominal buffered tail time before a new selection.
+; No acknowledgment on this one-way link: this is a bounded guard.
+call reset_guard
+close_display:
 call finish_display
 ; Preserve a BREAK arriving during CLEAR cleanup until we can honor it.
 ld a,(return_flag)
@@ -1424,18 +1444,18 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMIDI v0.7  ",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMIDI v0.8  ",13,"CLEAR: file list  BREAK: exit",13,0
 prompt: db 13,"INIT: F=FILE (DEFAULT) G=GM1 H=GM2",13,"2/3 RAW 9600 (25/30Hz)",13,"4/5 BUFFERED 9600 (25/30Hz)",13,"6/7 CLOCK 9600 (25/30Hz)",13,"8/9 CLOCK 19200 (MATCH NANO BAUD)",13,"CLEAR: file list  BREAK: exit",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
-finishedmsg: db 13,"End of MIDI file.",13,0
+finishedmsg: db 13,"End of MIDI file. Returning to file list.",13,0
 stoppedmsg: db 13,"Playback stopped.",13,0
 clearmsg: db 13,"Returning to file list.",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
 clear_uart_msg: db 13,"UART not ready - returning to file list.",13,0
-dash_title: db "TRS-80 MODEL III GMIDI V0.7 - GM2 INIT                          "
-dash_title_gm1: db "TRS-80 MODEL III GMIDI V0.7 - GM1 INIT                          "
-dash_title_file: db "TRS-80 MODEL III GMIDI V0.7 - FILE INIT                         "
+dash_title: db "TRS-80 MODEL III GMIDI V0.8 - GM2 INIT                          "
+dash_title_gm1: db "TRS-80 MODEL III GMIDI V0.8 - GM1 INIT                          "
+dash_title_file: db "TRS-80 MODEL III GMIDI V0.8 - FILE INIT                         "
 init_mode: db 0
 init_msg1: db 13,"GM1 startup selected. Choose 2-9.",13,0
 init_msg2: db 13,"GM2 startup selected. Choose 2-9.",13,0
