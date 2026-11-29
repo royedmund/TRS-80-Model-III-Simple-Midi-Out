@@ -1,6 +1,6 @@
 # TRS-80 Model III — Universal General MIDI player
 
-**GMIDI v0.9 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable, one matching Nano firmware, one wiring diagram. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
+**GMIDI v0.9 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable; **Pico 2 is the primary bridge**, with the original Nano v0.5 preserved for existing hardware. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
 
 ## Interface previews
 
@@ -17,12 +17,19 @@ Select a MIDI file using 1–9. For Format 1, ENTER/A attempts RAM conversion; S
 ## Downloads and installation
 
 - [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,396 bytes; load 6000h–87F3h, entry 6000h.
-- [GMIDI Nano v0.5 firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) — **upload matching firmware**; default 9600 baud, NeoSWSerial library (Arduino Library Manager), classic ATmega328P Nano 5 V/16 MHz.
+- **[GMIDI Pico 2 v1.0 firmware and build guide](player/gmidi/firmware/GMIDI_PICO2/README.md)** — native Pico SDK C++ for RP2350; 9600/19200 build targets, dual hardware UARTs, 4 KiB RX ring and 16 KiB playback FIFO. Source and host tests available; UF2 target build pending.
+- [Original Nano v0.5 firmware (legacy)](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) — unchanged; classic ATmega328P and NeoSWSerial.
 - [Z80 source](player/gmidi/GMIDI.ASM), [assembler](player/gmidi/build.py), [software regression](player/gmidi/test_gmidi.js).
 
 Use Model III with 48 KB, LDOS 5.3.1 and FreHD. Import CMD in binary as GMIDI/CMD, place .MID files on FAT SD card, run GMIDI. Select a file, then press ENTER to play. The first ENTER uses file-controlled initialization, RAW 9600 and 25 Hz; after choosing another mode or initialization, ENTER repeats those settings until exiting GMIDI. Format 1 prompts for conversion; ENTER tries RAM first. Power-cycle bridge before first test. Start with RAW 9600, matching 25/30 Hz LDOS clock. No receiver detection.
 
-## Hardware
+## Primary hardware — Pico 2
+
+![Pico 2 RS-232 MIDI OUT](hardware/pico2-midi-out.svg)
+
+TRS-80 TXD → 3.3 V MAX3232 → Pico GP1/UART0 RX; GP4/UART1 TX → 5 V 74AHCT125 → DIN MIDI OUT. Do not reuse the Nano's direct 5 V GPIO output circuit on Pico. See [wiring and SDK build instructions](player/gmidi/firmware/GMIDI_PICO2/README.md) and [Pico 2 BOM](hardware/pico2-bom.csv).
+
+## Legacy hardware — original Nano
 
 ![RS-232 MIDI OUT prototype](hardware/minimal-midi-out.svg)
 
@@ -39,7 +46,7 @@ TRS-80 DB25 TX pin 2 to MAX3232 R1IN; pin 7 signal ground. R1OUT to Nano D10; Na
 | 2 / 3 | RAW 9600, 25 / 30 Hz |
 | 4 / 5 | Buffered 9600, 25 / 30 Hz |
 | 6 / 7 | MIDI Clock 9600, 25 / 30 Hz |
-| 8 / 9 | Experimental MIDI Clock 19200, 25 / 30 Hz; recompile Nano HOST_BAUD |
+| 8 / 9 | Experimental MIDI Clock 19200, 25 / 30 Hz; use matching 19200 Pico UF2 target or Nano HOST_BAUD |
 | CLEAR | Stop and return to current file list |
 | BREAK | Stop and exit to LDOS |
 | End of song | Automatically return to current file list |
@@ -63,9 +70,12 @@ Each contains its own system-on message and melodic/percussion bank, programs an
 
 ## Serial recovery
 
-Nano v0.5 uses FE to purge pending data, stop clock, terminate partial SysEx and silence all channels without resetting GM mapping or rebooting. The host sends FE before each song and on CLEAR, waits 20 nominal ticks (0.67–0.80 s) with a finite fallback, and reopens the directory after successful FreHD CLOSE. UART timeout on CLEAR preserves browser return; a failed CLOSE prevents unsafe reopen. Old firmware must be replaced: its FE behavior differs. FC is abort; FD/F9 legacy buffered start, F8 tick, FA drain; F6 + rate starts framed clock, F1 six tempo nibbles, F2/F3 length and payload. Private tokens never forwarded as musical bytes.
+Both bridges support FE; the original Nano v0.5 uses FE to purge pending data, stop clock, terminate partial SysEx and silence all channels without resetting GM mapping or rebooting. The host sends FE before each song and on CLEAR, waits 20 nominal ticks (0.67–0.80 s) with a finite fallback, and reopens the directory after successful FreHD CLOSE. UART timeout on CLEAR preserves browser return; a failed CLOSE prevents unsafe reopen. Old firmware must be replaced: its FE behavior differs. FC is abort; FD/F9 legacy buffered start, F8 tick, FA drain; F6 + rate starts framed clock, F1 six tempo nibbles, F2/F3 length and payload. Private tokens never forwarded as musical bytes.
 
 ## Build and test
+
+Pico 2: see the [native firmware build guide](player/gmidi/firmware/GMIDI_PICO2/README.md) using the [official Pico SDK](https://github.com/raspberrypi/pico-sdk). Nine desktop engine tests passed. Cross-compiled UF2 and physical validation are pending. The Z80 player and original Nano source are unchanged.
+
 
 From player/gmidi: `python build.py`, then `node test_gmidi.js`. 87 restricted software checks passed: 72 combinations of playback path, initialisation and transport including EOF return, four CLEAR/restart modes, UART failure, frozen guard, default file-controlled startup, four consecutive-song directory tests, explicit BREAK, ENTER repeat, ENTER automatic RAM conversion and changed-only dashboard assertions. Twelve further full-demo comparisons across modes 2, 6 and 8 matched v0.8 serial output and tick positions exactly. Previous CMD reproduced byte-for-byte; new load records round-tripped. Prior hardware reports of no audio and CLEAR failure are not yet confirmed fixed on physical hardware. Nano v0.5 firmware is unchanged; no AVR rebuild or new physical test was performed. No cycle-accurate timing or actual SD writes tested.
 
