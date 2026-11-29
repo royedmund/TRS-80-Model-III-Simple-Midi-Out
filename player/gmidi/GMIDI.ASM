@@ -1,7 +1,7 @@
 ; GMIDI v0.3 — case-insensitive menu, CLEAR GM reset — General MIDI playback, derived from SC55PLAY v0.2.1.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Derived from the project's MIDIDRUM v0.3 and MIDISD v0.1, MIT license.
-; Native Format 0, PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
+; Format 0 streaming; Format 1 bounded RAM conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
 ; MIDI only. No cassette OUT. Existing UART at 9600 or experimental 19200, Nano MIDI at 31250.
 ; GS DT1/GM System On validation, bounded message buffer, receiver gap.
 ; Modes 4/5: legacy fast Nano v0.3; modes 6/7: framed MIDICLOCK v0.2.
@@ -32,14 +32,37 @@ pop hl
 call checkbreak
 call sd_browser
 parse_header:
+; Restore SD reader even after CLEAR from a converted file.
+ld hl,sd_rawget
+ld (rawget+1),hl
 ld hl,header
-ld b,12
+ld b,9
 header_loop:
 call rawget
 cp (hl)
 jp nz,bad
 inc hl
 djnz header_loop
+call rawget
+cp 2
+jp nc,bad
+ld (m_format),a
+call rawget
+or a
+jp nz,bad
+call rawget
+or a
+jp z,bad
+cp 17
+jp nc,bad
+ld (m_tracks),a
+ld a,(m_format)
+or a
+jp nz,header_division
+ld a,(m_tracks)
+cp 1
+jp nz,bad
+header_division:
 call rawget
 ld d,a
 call rawget
@@ -51,6 +74,12 @@ ld a,d
 or e
 jp z,bad
 ld (division),de
+ld a,(m_format)
+or a
+jp z,header_format0
+call m_convert
+jp playback_prompt
+header_format0:
 ld hl,tracktag
 ld b,4
 track_loop:
@@ -70,6 +99,7 @@ ld d,a
 call rawget
 ld e,a
 ld (remaining),de
+playback_prompt:
 ld hl,prompt
 call print
 ask:
@@ -1183,7 +1213,7 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMIDI v0.3     ",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMIDI v0.4     ",13,"CLEAR: file list  BREAK: exit",13,0
 prompt: db 13,"RAW MIDI: 2=25Hz, 3=30Hz",13,"FAST NANO: 4=25Hz, 5=30Hz (v0.3 firmware)",13,"MIDI CLOCK: 6=25Hz, 7=30Hz (9600)",13,"FAST CLOCK: 8=25Hz, 9=30Hz (19200 FIRMWARE ONLY)",13,"CLEAR: file list  BREAK: exit",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file.",13,0
@@ -1192,7 +1222,7 @@ clearmsg: db 13,"Returning to file list (GM reset if playing).",13,0
 usagemsg: db 13,"Usage: GMIDI (no filename)   ",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
-dash_title: db "TRS-80 MODEL III GMIDI V0.3 - GENERAL MIDI                      "
+dash_title: db "TRS-80 MODEL III GMIDI V0.4 - GENERAL MIDI                      "
 dash_help: db "PLAYING MIDI - CLEAR: FILE LIST  BREAK: EXIT - 16CH TX          "
 dash_ended: db "PLAYBACK ENDED - SEE STATUS BELOW                               "
 dash_columns: db "CH   PRG     BANK     PEAK      CH   PRG     BANK     PEAK      "
@@ -1618,6 +1648,10 @@ ld b,a
 ld c,0xc2
 ld hl,sector
 inir
+ld hl,(sector)
+ld (m_filesize),hl
+ld hl,(sector+2)
+ld (m_filesize+2),hl
 xor a
 ld (sd_avail),a
 ld hl,sd_selectedmsg
@@ -1758,3 +1792,934 @@ sd_readptr: dw 0
 sd_path: ds 64
 sd_file: ds 64
 sd_slots: ds 126
+
+; ------------------------------------------------------------
+; Format 1 -> full Format 0 image in RAM. Original track bytes
+; are immutable, 10-byte descriptors store independent cursors,
+; absolute 32-bit tick positions and running status. Stable tie
+; order is source track order. Output uses explicit status.
+; HIGH$ and saved stack cap both the input and output arenas.
+; No FreHD writes. Every byte is bounds checked before access.
+; ------------------------------------------------------------
+m_convert:
+ld (m_convsp),sp
+; A=automatic RAM then SD; R=RAM only; S=SD only. No writes yet.
+xor a
+ld (m_disk),a
+ld (m_auto),a
+ld hl,m_menu
+call print
+m_mode_key:
+call checkbreak
+call 0x002b
+cp 1
+jp z,stop_playback
+and 0xdf
+cp 83
+jp z,m_disk_begin
+cp 82
+jp z,m_ram_begin
+cp 65
+jp nz,m_mode_key
+ld a,1
+ld (m_auto),a
+m_ram_begin:
+ld hl,m_beginmsg
+call print
+ld hl,(0x4411)
+ld (m_limit),hl
+; The original LDOS stack may be below program RAM or near HIGH$.
+ld hl,(savedsp)
+ld de,m_ram_start
+or a
+sbc hl,de
+jp c,m_limit_ready
+ld hl,(savedsp)
+ld de,512
+or a
+sbc hl,de
+jp c,m_no_space
+ld de,(m_limit)
+or a
+sbc hl,de
+jp nc,m_limit_ready
+add hl,de
+ld (m_limit),hl
+m_limit_ready:
+ld hl,m_ram_start
+ld de,(m_limit)
+or a
+sbc hl,de
+jp nc,m_no_space
+ld hl,m_ram_start
+ld (m_input),hl
+m_init_desc:
+ld hl,m_desc
+ld (m_curdesc),hl
+ld a,(m_tracks)
+ld (m_loadcount),a
+ld (m_active),a
+m_load_track:
+call checkbreak
+ld a,(m_disk)
+or a
+jp nz,m_disk_load_track
+ld hl,tracktag
+ld b,4
+m_tag_loop:
+call rawget
+cp (hl)
+jp nz,m_invalid
+inc hl
+djnz m_tag_loop
+call rawget
+or a
+jp nz,m_no_space
+call rawget
+or a
+jp nz,m_no_space
+call rawget
+ld b,a
+call rawget
+ld c,a
+ld a,b
+or c
+jp z,m_invalid
+ld hl,(m_input)
+ld (m_ptr),hl
+add hl,bc
+jp c,m_no_space
+ld (m_end),hl
+ld de,(m_limit)
+or a
+sbc hl,de
+jp nc,m_no_space
+ld hl,(m_ptr)
+m_load_bytes:
+call rawget
+ld (hl),a
+inc hl
+dec bc
+ld a,b
+or c
+jp nz,m_load_bytes
+ld (m_input),hl
+m_init_track:
+ld hl,0
+ld (m_time),hl
+ld (m_time+2),hl
+xor a
+ld (m_run),a
+inc a
+ld (m_live),a
+call m_prime
+call m_save_desc
+ld hl,(m_curdesc)
+ld de,10
+add hl,de
+ld (m_curdesc),hl
+ld a,(m_loadcount)
+dec a
+ld (m_loadcount),a
+jp nz,m_load_track
+; Assemble actual MThd/MTrk header followed by merged track.
+ld a,(m_disk)
+or a
+jp z,m_ram_output
+call m_disk_create
+ld hl,0
+jp m_start_output
+m_ram_output:
+ld hl,(m_input)
+m_start_output:
+ld (m_outbase),hl
+ld (m_out),hl
+ld hl,header
+ld b,12
+m_header_copy:
+ld a,(hl)
+call m_write
+inc hl
+djnz m_header_copy
+ld hl,(division)
+ld a,h
+call m_write
+ld a,l
+call m_write
+ld hl,tracktag
+ld b,4
+m_tracktag_copy:
+ld a,(hl)
+call m_write
+inc hl
+djnz m_tracktag_copy
+xor a
+call m_write
+call m_write
+call m_write
+call m_write
+ld hl,(m_out)
+ld (m_trackbase),hl
+ld hl,0
+ld (m_last),hl
+ld (m_last+2),hl
+m_merge:
+call checkbreak
+call m_choose
+; Compute delta relative to previous output event, bounded by
+; the existing playback parser's 16-bit VLQ limit.
+ld hl,(m_time)
+ld de,(m_last)
+or a
+sbc hl,de
+push hl
+ld hl,(m_time+2)
+ld de,(m_last+2)
+sbc hl,de
+ld a,h
+or l
+jp nz,m_invalid
+pop hl
+call m_emit_vlq
+ld hl,(m_time)
+ld (m_last),hl
+ld hl,(m_time+2)
+ld (m_last+2),hl
+call m_in
+cp 0xff
+jp z,m_meta
+cp 0xf0
+jp z,m_sys
+cp 0xf7
+jp z,m_sys
+cp 0xf0
+jp nc,m_invalid
+bit 7,a
+jp z,m_running
+ld (m_run),a
+call m_in
+jp m_channel
+m_running:
+ld c,a
+ld a,(m_run)
+or a
+jp z,m_invalid
+ld a,c
+m_channel:
+bit 7,a
+jp nz,m_invalid
+ld c,a
+ld a,(m_run)
+call m_write
+ld a,c
+call m_write
+ld a,(m_run)
+and 0xe0
+cp 0xc0
+jp z,m_advance
+call m_in
+bit 7,a
+jp nz,m_invalid
+call m_write
+jp m_advance
+m_meta:
+xor a
+ld (m_run),a
+call m_in
+ld (m_meta_type),a
+call m_vlq
+ld a,(m_meta_type)
+cp 0x2f
+jp z,m_eot
+cp 0x51
+jp nz,m_meta_copy
+ld a,h
+or a
+jp nz,m_invalid
+ld a,l
+cp 3
+jp nz,m_invalid
+m_meta_copy:
+ld a,0xff
+call m_write
+ld a,(m_meta_type)
+call m_write
+jp m_copy_event
+m_sys:
+call m_write
+xor a
+ld (m_run),a
+call m_vlq
+m_copy_event:
+call m_emit_vlq
+ld b,h
+ld c,l
+m_payload:
+ld a,b
+or c
+jp z,m_advance
+call checkbreak
+call m_in
+call m_write
+dec bc
+jp m_payload
+m_eot:
+ld a,h
+or l
+jp nz,m_invalid
+ld hl,(m_ptr)
+ld de,(m_end)
+or a
+sbc hl,de
+jp nz,m_invalid
+xor a
+ld (m_live),a
+ld a,(m_active)
+dec a
+ld (m_active),a
+; Preserve early track-end timestamps with harmless empty meta.
+ld a,0xff
+call m_write
+ld a,(m_active)
+or a
+ld a,0x2f
+jp z,m_final_eot
+ld a,0x7f
+m_final_eot:
+call m_write
+xor a
+call m_write
+call m_save_desc
+ld a,(m_active)
+or a
+jp nz,m_merge
+; Patch full 32-bit MTrk length, high 16 bits zero.
+ld hl,(m_out)
+ld de,(m_trackbase)
+or a
+sbc hl,de
+ld (remaining),hl
+ld de,0
+ld (remaining+2),de
+ld a,(m_disk)
+or a
+jp nz,m_disk_finish
+ld b,h
+ld c,l
+ld hl,(m_outbase)
+ld de,20
+add hl,de
+ld (hl),b
+inc hl
+ld (hl),c
+ld hl,(m_trackbase)
+ld (m_playptr),hl
+ld hl,m_ramget
+ld (rawget+1),hl
+ld hl,m_done_msg
+call print
+ret
+m_advance:
+call m_prime
+call m_save_desc
+jp m_merge
+m_prime:
+call m_vlq
+ld de,(m_time)
+add hl,de
+ld (m_time),hl
+ld hl,(m_time+2)
+ld de,0
+adc hl,de
+jp c,m_invalid
+ld (m_time+2),hl
+ret
+; Choose earliest next event, preserving track-order ties.
+m_choose:
+ld hl,0
+ld (m_best),hl
+ld hl,m_desc
+ld (m_scan),hl
+ld a,(m_tracks)
+ld (m_scan_count),a
+m_scan_loop:
+ld hl,(m_scan)
+ld (m_curdesc),hl
+call m_load_desc
+ld a,(m_live)
+or a
+jp z,m_scan_next
+ld hl,(m_best)
+ld a,h
+or l
+jp z,m_new_best
+ld hl,(m_time+2)
+ld de,(m_besttime+2)
+or a
+sbc hl,de
+jp c,m_new_best
+jp nz,m_scan_next
+ld hl,(m_time)
+ld de,(m_besttime)
+or a
+sbc hl,de
+jp nc,m_scan_next
+m_new_best:
+ld hl,(m_curdesc)
+ld (m_best),hl
+ld hl,(m_time)
+ld (m_besttime),hl
+ld hl,(m_time+2)
+ld (m_besttime+2),hl
+m_scan_next:
+ld hl,(m_scan)
+ld de,10
+add hl,de
+ld (m_scan),hl
+ld a,(m_scan_count)
+dec a
+ld (m_scan_count),a
+jp nz,m_scan_loop
+ld hl,(m_best)
+ld a,h
+or l
+jp z,m_invalid
+ld (m_curdesc),hl
+jp m_load_desc
+m_load_desc:
+ld hl,(m_curdesc)
+ld de,m_ptr
+jp m_copy_desc
+m_save_desc:
+ld hl,m_ptr
+ld de,(m_curdesc)
+m_copy_desc:
+ld b,10
+m_copy_desc_loop:
+ld a,(hl)
+ld (de),a
+inc hl
+inc de
+djnz m_copy_desc_loop
+ret
+; Read one byte from selected track, preserving all registers
+; except A/flags. Track boundary is exclusive.
+m_in:
+ld a,(m_disk)
+or a
+jp nz,m_disk_in
+push hl
+push de
+ld hl,(m_ptr)
+ld de,(m_end)
+or a
+sbc hl,de
+jp nc,m_invalid
+add hl,de
+ld a,(hl)
+inc hl
+ld (m_ptr),hl
+pop de
+pop hl
+ret
+; Same bounded VLQ decoding as the existing player.
+m_vlq:
+call m_in
+ld l,a
+ld h,0
+bit 7,a
+ret z
+and 0x7f
+ld l,a
+ld b,2
+m_vlq_loop:
+call m_in
+ld c,a
+add hl,hl
+jp c,m_invalid
+add hl,hl
+jp c,m_invalid
+add hl,hl
+jp c,m_invalid
+add hl,hl
+jp c,m_invalid
+add hl,hl
+jp c,m_invalid
+add hl,hl
+jp c,m_invalid
+add hl,hl
+jp c,m_invalid
+and 0x7f
+or l
+ld l,a
+bit 7,c
+ret z
+djnz m_vlq_loop
+jp m_invalid
+; Canonical VLQ 0..65535, preserve HL and BC.
+m_emit_vlq:
+push bc
+ld a,h
+cp 64
+jp c,m_vlq_middle_test
+srl a
+srl a
+srl a
+srl a
+srl a
+srl a
+or 128
+call m_write
+jp m_vlq_middle
+m_vlq_middle_test:
+ld a,h
+or a
+jp nz,m_vlq_middle
+bit 7,l
+jp z,m_vlq_low
+m_vlq_middle:
+ld a,h
+add a,a
+and 127
+ld c,a
+bit 7,l
+jp z,m_vlq_middle_out
+inc c
+m_vlq_middle_out:
+ld a,c
+or 128
+call m_write
+m_vlq_low:
+ld a,l
+and 127
+call m_write
+pop bc
+ret
+m_write:
+ld (m_byte),a
+push af
+ld a,(m_disk)
+or a
+jp nz,m_disk_write
+push hl
+push de
+ld hl,(m_out)
+ld de,(m_limit)
+or a
+sbc hl,de
+jp nc,m_no_space
+add hl,de
+pop de
+pop hl
+pop af
+; Preserve A and all register pairs; separate memory store.
+push hl
+ld hl,(m_out)
+ld (hl),a
+inc hl
+ld (m_out),hl
+pop hl
+ret
+m_ramget:
+call checkbreak
+push hl
+ld hl,(m_playptr)
+ld a,(hl)
+inc hl
+ld (m_playptr),hl
+pop hl
+ret
+m_no_space:
+ld a,(m_disk)
+or a
+jp nz,m_disk_limit
+ld a,(m_auto)
+or a
+jp z,m_ram_fail
+; User must explicitly approve creation, never overwrite a file.
+ld hl,m_fallback_msg
+call print
+m_fallback_key:
+call checkbreak
+call 0x002b
+cp 1
+jp z,stop_playback
+and 0xdf
+cp 83
+jp z,m_disk_begin
+jp m_fallback_key
+m_ram_fail:
+ld hl,m_space_msg
+jp finish
+m_invalid:
+ld hl,m_bad_msg
+jp finish
+m_beginmsg: db 13,"Format 1: merging tracks in RAM...",13,0
+m_done_msg: db "Format 0 ready.",13,0
+m_space_msg: db 13,"Format 1 too large for RAM. Select SD conversion next time.",13,0
+m_bad_msg: db 13,"Invalid or unsupported Format 1 event.",13,0
+m_format: db 0
+m_tracks: db 0
+m_loadcount: db 0
+m_active: db 0
+m_scan_count: db 0
+m_meta_type: db 0
+m_limit: dw 0
+m_input: dw 0
+m_outbase: dw 0
+m_out: dw 0
+m_trackbase: dw 0
+m_playptr: dw 0
+m_last: dw 0,0
+m_best: dw 0
+m_besttime: dw 0,0
+m_scan: dw 0
+m_curdesc: dw 0
+m_ptr: dw 0
+m_end: dw 0
+m_time: dw 0,0
+m_run: db 0
+m_live: db 0
+m_desc: ds 160
+
+; Disk-backed conversion, FreHD v1 auxiliary file API.
+; One open handle only. 16-bit file offsets, 32-bit absolute ticks.
+; Source cache and output buffer are separate. Create-new protects
+; all existing files, even if the selected source is GMIDOUT.MID.
+; Reference: Frederic Vecoven, FreHDv1 trs_extra.c and export2.z80.
+m_disk_begin:
+; RAM fallback may arrive from deep parser/writer calls.
+ld sp,(m_convsp)
+ld a,1
+ld (m_disk),a
+ld hl,(m_filesize+2)
+ld a,h
+or l
+jp nz,m_disk_limit
+ld hl,(m_filesize)
+ld de,14
+or a
+sbc hl,de
+jp c,m_invalid
+ld hl,14
+ld (m_input),hl
+xor a
+ld (m_cachevalid),a
+ld (m_outcount),a
+ld hl,0
+ld (m_written),hl
+ld hl,m_disk_msg
+call print
+jp m_init_desc
+m_disk_load_track:
+; Read each chunk header using the file-offset reader. Skip to the
+; next chunk by its checked length; only the first delta is primed.
+ld hl,(m_input)
+ld (m_ptr),hl
+ld hl,(m_filesize)
+ld (m_end),hl
+ld hl,tracktag
+ld b,4
+m_disk_tag:
+call m_in
+cp (hl)
+jp nz,m_invalid
+inc hl
+djnz m_disk_tag
+call m_in
+or a
+jp nz,m_disk_limit
+call m_in
+or a
+jp nz,m_disk_limit
+call m_in
+ld b,a
+call m_in
+ld c,a
+ld a,b
+or c
+jp z,m_invalid
+ld hl,(m_ptr)
+add hl,bc
+jp c,m_disk_limit
+ld (m_end),hl
+ld (m_input),hl
+ld de,(m_filesize)
+or a
+sbc hl,de
+jp c,m_init_track
+jp z,m_init_track
+jp m_invalid
+m_disk_in:
+push bc
+push de
+push hl
+ld hl,(m_ptr)
+ld de,(m_end)
+or a
+sbc hl,de
+jp nc,m_invalid
+ld a,(m_cachevalid)
+or a
+jp z,m_cache_refill
+ld hl,(m_ptr)
+ld de,(m_cachebase)
+or a
+sbc hl,de
+jp c,m_cache_refill
+ld a,h
+or a
+jp nz,m_cache_refill
+ld a,(m_cachelen)
+cp l
+jp c,m_cache_refill
+jp z,m_cache_refill
+jp m_cache_hit
+m_cache_refill:
+call checkbreak
+ld hl,(m_ptr)
+ld (m_cachebase),hl
+call m_seek
+ld a,255
+out (0xc3),a
+ld a,4
+out (0xc4),a
+call sd_require
+and 8
+jp z,m_invalid
+in a,(0xc3)
+or a
+jp z,m_invalid
+ld (m_cachelen),a
+ld b,a
+ld c,0xc2
+ld hl,m_cache
+inir
+ld a,1
+ld (m_cachevalid),a
+ld hl,0
+m_cache_hit:
+ld de,m_cache
+add hl,de
+ld a,(hl)
+ld hl,(m_ptr)
+inc hl
+ld (m_ptr),hl
+pop hl
+pop de
+pop bc
+ret
+m_disk_write:
+; AF was saved by m_write. Preserve registers exactly as RAM sink.
+pop af
+push af
+push bc
+push de
+push hl
+ld hl,(m_out)
+ld a,h
+and l
+cp 255
+jp z,m_disk_limit
+ld a,(m_outcount)
+ld e,a
+ld d,0
+ld hl,m_outbuf
+add hl,de
+; Original byte was saved before sink dispatch.
+ld a,(m_byte)
+ld (hl),a
+ld hl,(m_out)
+inc hl
+ld (m_out),hl
+ld a,(m_outcount)
+inc a
+ld (m_outcount),a
+cp 255
+jp nz,m_disk_write_done
+call m_disk_flush
+m_disk_write_done:
+pop hl
+pop de
+pop bc
+pop af
+ret
+m_disk_create:
+; Validate source track headers before opening a new output file.
+; CREATE_NEW|WRITE=06h refuses existing names.
+call m_switch_close
+ld hl,m_outname
+ld a,6
+call m_open
+call m_switch_close
+ld hl,sd_file
+ld a,1
+call m_open
+ret
+m_disk_flush:
+ld a,(m_outcount)
+or a
+ret z
+call checkbreak
+call m_switch_close
+ld hl,m_outname
+ld a,2
+call m_open
+ld hl,(m_written)
+call m_seek
+ld a,(m_outcount)
+ld b,a
+ld hl,m_outbuf
+call m_send_block
+ld hl,(m_out)
+ld (m_written),hl
+xor a
+ld (m_outcount),a
+call m_switch_close
+ld hl,sd_file
+ld a,1
+call m_open
+ret
+m_disk_finish:
+call m_disk_flush
+call checkbreak
+call m_switch_close
+ld hl,m_outname
+ld a,2
+call m_open
+ld hl,20
+call m_seek
+ld hl,(remaining)
+ld a,h
+ld (m_patch),a
+ld a,l
+ld (m_patch+1),a
+ld hl,m_patch
+ld b,2
+call m_send_block
+call m_switch_close
+ld hl,m_outname
+ld a,1
+call m_open
+ld hl,22
+call m_seek
+xor a
+ld (sd_avail),a
+ld hl,sd_rawget
+ld (rawget+1),hl
+ld hl,m_disk_done
+call print
+ret
+m_switch_close:
+ld a,(opened)
+or a
+ret z
+ld a,6
+out (0xc4),a
+call sd_require
+xor a
+ld (opened),a
+ld (sd_avail),a
+ret
+; OPEN with NUL-terminated FAT path in HL and FatFS mode in A.
+; Command then size follows upstream EXPORT2. Only one file handle.
+m_open:
+ld (m_openflag),a
+push hl
+call sd_strlen
+inc a
+inc a
+ld b,a
+ld a,3
+out (0xc4),a
+call sd_require
+ld a,b
+out (0xc3),a
+ld a,(m_openflag)
+out (0xc2),a
+dec b
+pop hl
+m_open_path:
+ld a,(hl)
+out (0xc2),a
+inc hl
+djnz m_open_path
+call sd_wait
+jp c,m_open_fail
+ld a,1
+ld (opened),a
+in a,(0xc3)
+cp 4
+jp z,m_open_reply
+cp 8
+jp nz,sd_error
+m_open_reply:
+ld b,a
+ld c,0xc2
+ld hl,sector
+inir
+xor a
+ld (sd_avail),a
+ret
+m_open_fail:
+ld hl,m_open_error
+jp finish
+; SEEK 0Bh, little-endian DWORD. Here offsets are capped at 65535.
+m_seek:
+push hl
+ld a,11
+out (0xc4),a
+call sd_require
+ld a,4
+out (0xc3),a
+pop hl
+ld a,l
+out (0xc2),a
+ld a,h
+out (0xc2),a
+xor a
+out (0xc2),a
+out (0xc2),a
+call sd_require
+ret
+; WRITE 05h, issue command then size and data, as in EXPORT2.
+m_send_block:
+push hl
+ld a,5
+out (0xc4),a
+call sd_require
+ld a,b
+out (0xc3),a
+pop hl
+m_send_loop:
+ld a,(hl)
+out (0xc2),a
+inc hl
+djnz m_send_loop
+call sd_require
+ret
+m_disk_limit:
+ld hl,m_disk_limit_msg
+jp finish
+m_menu: db 13,"Format 1: A AUTO  R RAM  S SD (NEW /GMIDOUT.MID)",13,0
+m_fallback_msg: db 13,"RAM full. S creates /GMIDOUT.MID, CLEAR cancels.",13,0
+m_disk_msg: db 13,"Merging to new /GMIDOUT.MID. Existing files protected.",13,0
+m_disk_done: db "Format 0 saved. Playing /GMIDOUT.MID.",13,0
+m_disk_limit_msg: db 13,"SD conversion limited to 65535 bytes input/output.",13,0
+m_open_error: db 13,"Cannot open SD file. GMIDOUT.MID may already exist.",13,0
+m_outname: db "/GMIDOUT.MID",0
+m_convsp: dw 0
+m_disk: db 0
+m_auto: db 0
+m_filesize: dw 0,0
+m_cachevalid: db 0
+m_cachelen: db 0
+m_cachebase: dw 0
+m_cache: ds 255
+m_outcount: db 0
+m_outbuf: ds 255
+m_written: dw 0
+m_patch: ds 2
+m_openflag: db 0
+m_byte: db 0
+m_ram_start:
