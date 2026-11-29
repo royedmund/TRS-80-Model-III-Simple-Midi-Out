@@ -143,11 +143,11 @@ The player supports running status, tempo changes, note and controller messages,
 
 To audition Piano 1 and Brass in an alternating original piece, run `MIDIPLAY PIANOBRS/MID:0`. See the [historical demo documentation](player/README-v0.7.md#original-piano-and-brass-test-piece) for details and test results.
 
-## General MIDI — GMMIDI v0.1
+## General MIDI — GMMIDI v0.2 (experimental)
 
 [Download GMMIDI.CMD](player/gmmidi/GMMIDI.CMD) · [Documentation and validation](player/gmmidi/README.md)
 
-Dedicated General MIDI player using the SC55PLAY engine. All original channel, program, bank, percussion and controller messages are preserved; no EMT-10 remapping or automatic reset. Native format 0, restricted SysEx support, raw and fast Nano buffered modes. Mock-tested; physical playback pending.
+Dedicated General MIDI player retaining the 16-channel display and all original channel, program, bank, percussion and controller messages. No EMT-10 remapping or automatic reset. Native format 0, restricted SysEx. Modes 2–5 retain raw/legacy 9600 baud, 6/7 add framed MIDI Clock at 9600, and 8/9 add experimental 19200 baud with matching [low-latency Nano firmware](player/gmmidi/firmware/GMMIDI_NANO/GMMIDI_NANO.ino). Same D10/D1/MAX3232 wiring; NeoSWSerial RX callback, 255-byte receive ring, 512-byte playback FIFO, nominal 80 ms clock lead. Mock-tested; AVR compilation and physical playback pending.
 
 ## Roland SC-55 Sound Canvas — SC55PLAY v0.2.1 (experimental)
 

@@ -7,18 +7,18 @@ function cpu(mid,mode,stopAt=-1,scenario=null){
  let m=new Uint8Array(65536),i=0;while(cmd[i]===1){let len=cmd[i+1]||256,addr=cmd[i+2]|cmd[i+3]<<8;m.set(cmd.slice(i+4,i+len+2),addr);i+=len+2}
  let pc=cmd[i+2]|cmd[i+3]<<8,sp=0xf000,r=new Uint8Array(8),z=false,c=false,keys=[49,0,mode.charCodeAt(0)],ki=0,output=[],timeline=[],consoleText="",pos=0,opened=false,port=0x20,size=0,st=0,resp=[],payload=[],status=0x58,dirDone=false,ticks=0,refreshes=0,closed=0;
  m[0x4288]=250;
- let opens=[],paths=[],clearAt=0,clearHeld=0,breakInjected=false; if(scenario)keys=scenario.keys.slice();
+ let baud=[],screen=[],thresholdRounds=0;let opens=[],paths=[],clearAt=0,clearHeld=0,breakInjected=false; if(scenario)keys=scenario.keys.slice();
  const word=a=>m[a]|m[(a+1)&65535]<<8,wr=(a,v)=>{m[a]=v;m[(a+1)&65535]=v>>8},pair=i=>i===3?sp:r[i*2]*256+r[i*2+1],setpair=(i,v)=>{v&=65535;if(i===3)sp=v;else{r[2*i]=v>>8;r[2*i+1]=v}},get=i=>i===6?m[pair(2)]:r[i],set=(i,v)=>{if(i===6)m[pair(2)]=v;else r[i]=v},f=()=>{let a=m[pc];pc=(pc+1)&65535;return a},fw=()=>f()|f()<<8,push=v=>{sp=(sp-2)&65535;wr(sp,v)},pop=()=>{let v=word(sp);sp=(sp+2)&65535;return v},cond=i=>[!z,z,!c,c,false,false,false,false][i];
  function alu(i,v){let a=r[7],x;if(i===0){x=a+v;c=x>255}else if(i===2||i===7){x=a-v;c=x<0}else if(i===4){x=a&v;c=false}else if(i===5){x=a^v;c=false}else if(i===6){x=a|v;c=false}else throw Error("alu "+i);z=(x&255)===0;if(i!==7)r[7]=x}
  function read(p){if(p===0xea)return 64;if(p===0xff)return port;if(p===0xcf)return status;if(p===0xc3)return resp.length&255;if(p===0xc2){assert(resp.length,"empty response");return resp.shift()}throw Error("read "+p)}
- function write(p,v){if(p===0xec){port=v;return}if([0xe8,0xe9,0xea].includes(p))return;if(p===0xeb){output.push(v);timeline.push(ticks);return}if(p===0xc3){size=v||256;return}if(p===0xc4){payload=[];resp=[];status=0x58;st=v;if(v===0)resp=[1,2,3,4,5,6];else if(v===3||v===8){}else if(v===9){let names=scenario? (paths.at(-1)==='/'?['SUB','TEST.MID','NEXT.MID']:['TEST.MID','NEXT.MID']):['TEST.MID'];if(Number(dirDone)>=names.length)status=0x50;else{let name=names[Number(dirDone)];dirDone=Number(dirDone)+1;resp=[mid.length&255,mid.length>>8&255,mid.length>>16&255,mid.length>>24,0,0,0,0,name==='SUB'?16:32,...Array.from(name.padEnd(13,'\0'),x=>x.charCodeAt(0))]}}else if(v===4){assert(opened,"read unopened");resp=mid.slice(pos,pos+size);pos+=resp.length;if(!resp.length)status=0x50}else if(v===6){opened=false;closed++;status=0x50}else throw Error("FreHD cmd "+v);return}if(p===0xc2){payload.push(v);if(payload.length===size){if(st===3){let name=String.fromCharCode(...payload.slice(1,-1));assert(payload[0]===1&&/\/(TEST|NEXT)\.MID$/.test(name)&&!opened,"open");opens.push(name);opened=true;pos=0;resp=[mid.length&255,mid.length>>8&255,mid.length>>16&255,mid.length>>24]}else if(st===8){dirDone=0;paths.push(String.fromCharCode(...payload.slice(0,-1)));status=0x50}else throw Error("payload "+st)}return}throw Error("unexpected output port "+p)}
+ function write(p,v){if(p===0xec){port=v;return}if(p===0xe9){baud.push(v);return}if([0xe8,0xea].includes(p))return;if(p===0xeb){output.push(v);timeline.push(ticks);return}if(p===0xc3){size=v||256;return}if(p===0xc4){payload=[];resp=[];status=0x58;st=v;if(v===0)resp=[1,2,3,4,5,6];else if(v===3||v===8){}else if(v===9){let names=scenario? (paths.at(-1)==='/'?['SUB','TEST.MID','NEXT.MID']:['TEST.MID','NEXT.MID']):['TEST.MID'];if(Number(dirDone)>=names.length)status=0x50;else{let name=names[Number(dirDone)];dirDone=Number(dirDone)+1;resp=[mid.length&255,mid.length>>8&255,mid.length>>16&255,mid.length>>24,0,0,0,0,name==='SUB'?16:32,...Array.from(name.padEnd(13,'\0'),x=>x.charCodeAt(0))]}}else if(v===4){assert(opened,"read unopened");resp=mid.slice(pos,pos+size);pos+=resp.length;if(!resp.length)status=0x50}else if(v===6){opened=false;closed++;status=0x50}else throw Error("FreHD cmd "+v);return}if(p===0xc2){payload.push(v);if(payload.length===size){if(st===3){let name=String.fromCharCode(...payload.slice(1,-1));assert(payload[0]===1&&/\/(TEST|NEXT)\.MID$/.test(name)&&!opened,"open");opens.push(name);opened=true;pos=0;resp=[mid.length&255,mid.length>>8&255,mid.length>>16&255,mid.length>>24]}else if(st===8){dirDone=0;paths.push(String.fromCharCode(...payload.slice(0,-1)));status=0x50}else throw Error("payload "+st)}return}throw Error("unexpected output port "+p)}
  for(let steps=0;steps<30000000;steps++){
-  let p=pc;if(p===0x402d)return {output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp};
+  let p=pc;if(p===0x402d)return {output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds};
   if(p===0x002b){r[7]=keys[ki++]||0;pc=pop();continue}if(p===0x0033){consoleText+=String.fromCharCode(r[7]);pc=pop();continue}
   if(p===sym.wait_loop){m[0x4288]++;ticks++;if(ticks===stopAt)m[0x3840]=4;if(scenario&&ticks===scenario.clear[clearAt]){m[0x3840]=scenario.both?6:2;clearAt++;clearHeld=3;}}
   if(scenario&&p===sym.wait_clear_release&&clearHeld>0){if(--clearHeld===0)m[0x3840]=0;}
   if(scenario&&scenario.breakDuringClose&&p===sym.close_for_browser&&!breakInjected){m[0x429f]=1;breakInjected=true;}
-  if(p===sym.render_parts)refreshes++;
+  if(p===sym.threshold_loop)thresholdRounds++;if(p===sym.render_parts){refreshes++;screen.push(Array.from(m.slice(0x3cc0,0x3ec0)));}
   let op=f();
   if(op>=0x40&&op<=0x7f)set(op>>3&7,get(op&7));
   else if((op&0xc7)===6)set(op>>3&7,f());
@@ -139,7 +139,45 @@ for(let reset of [false,true]){
  }
 }
 
-return {results,wires,clearResults,gmResults};
+
+function decodeFrames(wire,rate){
+ assert(eq(wire.slice(0,2),[246,rate]),"clock start");
+ let i=2,music=[],groups=0,tempos=[],done=false;
+ while(i<wire.length){
+  const tag=wire[i++];
+  if(tag===241){let v=0;for(let k=0;k<6;k++){let n=wire[i++];assert(n>=0&&n<16,"tempo nibble");v=v*16+n}tempos.push(v);continue}
+  assert(tag===242||tag===243,"clock tag "+tag);
+  const n=wire[i++];assert(n<=127&&i+n<=wire.length,"frame len");let p=wire.slice(i,i+n);assert(p.every(b=>b<241||b===247),"reserved payload");music.push(...p);i+=n;
+  if(tag===243){assert(i===wire.length,"final frame");done=true;break}groups++;
+ }
+ assert(done,"missing final");return {music,groups,tempos};
+}
+let clockResults=[];
+for(let [name,mid] of demos){
+ for(let mode of ["6","7","8","9"]){
+  let rate=["6","8"].includes(mode)?25:30,q=cpu(mid,mode),raw=cpu(mid,rate===25?"2":"3");
+  let f=decodeFrames(q.output,rate);
+  assert(q.closed===1&&q.consoleText.includes("End of MIDI file."),"clock EOF "+name);
+  assert(eq(f.music,reference(mid).out),"clock stream "+name);
+  assert(f.groups===raw.ticks&&q.ticks===raw.ticks,"tick preservation "+name);
+  assert(eq(q.baud,[Number(mode)>=8?255:238]),"baud");
+  assert(q.thresholdRounds===16,"bounded multiply");
+  assert(q.screen.some(s=>Array.from({length:8},(_,j)=>String.fromCharCode(...s.slice(j*64,j*64+2))===String(j+1).padStart(2,"0")&&String.fromCharCode(...s.slice(j*64+32,j*64+34))===String(j+9).padStart(2,"0")).every(Boolean)),"dashboard all channels");
+  clockResults.push(name+" mode "+mode+" PASS: "+f.music.length+" musical bytes; "+f.groups+" ticks; baud "+q.baud[0].toString(16)+"; 16 channels");
+ }
+}
+for(let reset of [false,true])for(let mode of ["6","7","8","9"]){
+ let f=gmFixture(reset),q=cpu(f.mid,mode),r=decodeFrames(q.output,["6","8"].includes(mode)?25:30);
+ assert(eq(expandMusic(r.music),f.expected),"framed GM semantic stream");
+ clockResults.push("GM fixture "+reset+" mode "+mode+" PASS all 128 x 16 programs, banks and controllers");
+}
+for(let mode of ["6","7","8","9"]){
+ let q=cpu(demos[0][1],mode,10);assert(q.output.at(-1)===252&&q.closed===1&&q.consoleText.includes("Playback stopped."),"clock BREAK");
+}
+let q=cpu(demos[0][1],"8",-1,{keys:[50,0,56,51,0,52],clear:[10]});
+assert(q.closed===2&&eq(q.baud,[255,238]),"CLEAR baud reset");let a=q.output.indexOf(252);assert(a>=0&&q.output[a+1]===253,"CLEAR legacy restart");
+clockResults.push("PASS clock BREAK all four modes; CLEAR from 19200 to 9600 restores legacy sender");
+return {results,wires,clearResults,gmResults,clockResults};
 }
 const dir=__dirname,cmd=Array.from(fs.readFileSync(path.join(dir,'GMMIDI.CMD'))),sym=Object.fromEntries(fs.readFileSync(path.join(dir,'GMMIDI.MAP'),'utf8').trim().split('\n').map(l=>{const [v,k]=l.split(' ');return [k,parseInt(v,16)]}));
-const demos=['SC55DEMO','VELVET'].map(n=>[n,Array.from(fs.readFileSync(path.join(dir,'../sc55play',n+'.MID')))]);const q=verify(cmd,sym,demos);for(const r of q.results)console.log(JSON.stringify(r));for(const [name,wire] of Object.entries(q.wires))fs.writeFileSync(path.join(dir,name+'.wire'),Buffer.from(wire));console.log('PASS buffered BREAK and file closure');for(const s of q.clearResults)console.log(s);for(const s of q.gmResults)console.log(s);
+const demos=['SC55DEMO','VELVET'].map(n=>[n,Array.from(fs.readFileSync(path.join(dir,'../sc55play',n+'.MID')))]);const q=verify(cmd,sym,demos);for(const r of q.results)console.log(JSON.stringify(r));for(const [name,wire] of Object.entries(q.wires))fs.writeFileSync(path.join(dir,name+'.wire'),Buffer.from(wire));console.log('PASS buffered BREAK and file closure');for(const s of q.clearResults)console.log(s);for(const s of q.gmResults)console.log(s);for(const s of q.clockResults)console.log(s);

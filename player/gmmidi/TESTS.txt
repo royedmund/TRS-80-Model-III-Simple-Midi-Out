@@ -1,5 +1,10 @@
-GMMIDI v0.1: actual renamed 5588-byte CMD executed in existing restricted Z80/FreHD mock.
-PASS eight GM semantic-stream checks: all 128 programs on all 16 channels, original banks, controls, notes, percussion, pressure, pitch bend and running status; with and without explicit GM On in raw and buffered modes at 25/30 Hz.
-PASS six full-song SC55DEMO and VELVET tests.
-PASS five CLEAR/BREAK tests (repeated CLEAR, raw to buffered, browser BREAK, simultaneous keys, latched BREAK during close).
-Physical playback and AVR timing not tested.
+GMMIDI v0.2 — assembled 6233-byte CMD, entry 6000h, load 6000h–77F0h. The v0.1 baseline reassembled byte-identically before changes. The final binary has a fixed-width clock mode label updated from the tested build, with identical code/data layout.
+PASS 6 legacy full-song checks, 5 CLEAR/BREAK checks, 8 GM semantic checks (all 128 programs x 16 channels with and without GM System On).
+PASS clock framing modes 6–9, identical decoded musical bytes to reference, matching tick counts, 16 channel dashboard labels and correct UART E9h values.
+SC55DEMO: 2625 musical bytes, 914 ticks at 25 Hz / 1097 at 30 Hz.
+VELVET: 7412 musical bytes, 2662 ticks at 25 Hz / 3193 at 30 Hz.
+PASS 8 further framed GM contract checks (all 128 x 16 programs, original banks and controllers), with and without GM System On.
+PASS BREAK all four clock modes, CLEAR from 19200 to 9600 restores legacy sender.
+PASS startup threshold loop exactly 16 rounds.
+Nano sketch: 46 host mock checks, see firmware/GMMIDI_NANO/TESTS.txt.
+No AVR compilation, electrical, audio or cycle-accurate hardware test.

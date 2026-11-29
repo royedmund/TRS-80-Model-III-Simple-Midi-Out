@@ -1,10 +1,11 @@
-; GMMIDI v0.1 — General MIDI playback, derived from SC55PLAY v0.2.1.
+; GMMIDI v0.2 — General MIDI playback, derived from SC55PLAY v0.2.1.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Derived from the project's MIDIDRUM v0.3 and MIDISD v0.1, MIT license.
 ; Native Format 0, PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
-; MIDI only. No cassette OUT. Existing UART at 9600, Nano MIDI at 31250.
+; MIDI only. No cassette OUT. Existing UART at 9600 or experimental 19200, Nano MIDI at 31250.
 ; GS DT1/GM System On validation, bounded message buffer, receiver gap.
-; Matches MIDISD v0.3 Nano: FD/F9 START, F8 tick, FA drain, FC abort.
+; Modes 4/5: legacy fast Nano v0.3; modes 6/7: framed MIDICLOCK v0.2.
+; Clock is generated on the Nano; original channel and supported SysEx payload unchanged.
 ; No CRC/sequence framing. Wire running status is preserved; screen refresh
 ; only during tick waits. No per-byte hex monitor in this version.
 ; Manual reference: Roland SC-55 Owner's Manual pp. 18-24, 40-41, 66-84.
@@ -20,6 +21,7 @@ ld (tx_status),a
 ld (display_on),a
 ld (buffered),a
 ld (natural_end),a
+ld (highbaud),a
     ld (return_flag),a
     ld (sd_port_active),a
     call clearbreak
@@ -75,6 +77,14 @@ call checkbreak
 call 0x002b
 cp 1
 jp z,stop_playback
+    cp 56
+    jp z,fastclock25
+    cp 57
+    jp z,fastclock30
+    cp 54
+    jp z,clock25
+    cp 55
+    jp z,clock30
     cp 52
     jp z,buf25
 cp 53
@@ -86,6 +96,22 @@ jp nz,ask
 hz30:
     ld de,33333
 jp make_threshold
+fastclock25:
+ld a,1
+ld (highbaud),a
+jp clock25
+fastclock30:
+ld a,1
+ld (highbaud),a
+jp clock30
+clock25:
+ld a,25
+ld (buffered),a
+jp hz25
+clock30:
+ld a,30
+ld (buffered),a
+jp hz30
 buf25:
 ld a,0xfd ; fast Nano START 25 Hz
 ld (buffered),a
@@ -100,19 +126,35 @@ make_threshold:
 ld bc,(division)
 ld hl,0
 ld (threshold+2),hl
+; 16-bit MSB-first multiply: bounded 16 rounds instead of PPQN additions.
+ld a,16
 threshold_loop:
+push af
 call checkbreak
+add hl,hl
+push hl
+ld hl,(threshold+2)
+adc hl,hl
+ld (threshold+2),hl
+pop hl
+push hl
+ld h,b
+ld l,c
+add hl,hl
+ld b,h
+ld c,l
+pop hl
+jp nc,threshold_next
 add hl,de
-jp nc,no_carry
+jp nc,threshold_next
 push hl
 ld hl,(threshold+2)
 inc hl
 ld (threshold+2),hl
 pop hl
-no_carry:
-dec bc
-ld a,b
-or c
+threshold_next:
+pop af
+dec a
 jp nz,threshold_loop
 ld (threshold),hl
 ld hl,0
@@ -126,7 +168,12 @@ call scale_tempo
 call checkbreak
 xor a
 out (0xe8),a
+ld a,(highbaud)
+or a
 ld a,0xee
+jp z,baud_set
+ld a,0xff
+baud_set:
 out (0xe9),a
 ld a,0x6f
 out (0xea),a
@@ -219,6 +266,7 @@ or h
 or l
 jp z,bad
 call scale_tempo
+call clock_tempo
 jp next_event
 endtrack:
 ld a,h
@@ -542,6 +590,8 @@ pop hl
 pop bc
 jp delay_ticks
 wait_tick:
+; Send the completed clock group ahead of the next tick wait.
+call frame_tick
 ld a,(target)
 inc a
 ld (target),a
@@ -554,6 +604,12 @@ sub b
     bit 7,a
     jp nz,wait_loop
     call buffer_tick
+    ; If behind the deadline, catch up before rendering the dashboard.
+    ld a,(target)
+    ld b,a
+    ld a,(0x4288)
+    sub b
+    ret nz
     call refresh_notes
     ret
 checkbreak:
@@ -610,12 +666,35 @@ get_low:
 rawget:
 jp sd_rawget
 start_buffer:
+; Restore direct sender for every new song (including CLEAR to raw).
+; Patch only the JP operand in writable Model III RAM, no extra per-byte
+; dispatch in the existing raw/legacy paths.
+ld hl,send
+ld (send_midi+1),hl
+xor a
+ld (frame_len),a
 ld a,(buffered)
 or a
 ret z
+bit 7,a
+jp nz,legacy_start
+ld a,0xf6
 call send
-ld hl,0x3ec0
+ld a,(buffered)
+call send
+ld hl,frame_midi
+ld (send_midi+1),hl
+ld de,clocklabel
+ld a,(highbaud)
+or a
+jp z,buffer_label
+ld de,fastclocklabel
+jp buffer_label
+legacy_start:
+call send
 ld de,buflabel
+buffer_label:
+ld hl,0x3ec0
 ld b,32
 call vcopy
 ret
@@ -623,8 +702,87 @@ buffer_tick:
 ld a,(buffered)
 or a
 ret z
+bit 7,a
+ret z
 ld a,0xf8
 jp send
+; Framed protocol: F1 + 6 nibbles, most significant first.
+; Tempo applies to the next interval; clock starts at default 500000.
+clock_tempo:
+ld a,(buffered)
+or a
+ret z
+bit 7,a
+ret nz
+ld a,0xf1
+call send
+ld hl,tempo+2
+ld b,3
+clock_tempo_loop:
+ld a,(hl)
+srl a
+srl a
+srl a
+srl a
+call send
+ld a,(hl)
+and 15
+call send
+dec hl
+djnz clock_tempo_loop
+ret
+; Collect only actual MIDI payload, preserving all existing bytes/order.
+frame_midi:
+push hl
+push bc
+push af
+ld a,(frame_len)
+cp 127
+jp nc,frame_overflow
+ld c,a
+ld b,0
+ld hl,frame_data
+add hl,bc
+inc a
+ld (frame_len),a
+pop af
+ld (hl),a
+pop bc
+pop hl
+ret
+frame_overflow:
+ld hl,frame_error
+jp finish
+frame_tick:
+ld a,(buffered)
+or a
+ret z
+bit 7,a
+ret nz
+call checkbreak
+ld a,0xf2
+; Send complete group, including empty groups, before timer wait.
+frame_flush:
+push bc
+push hl
+call send
+ld a,(frame_len)
+call send
+or a
+jp z,frame_done
+ld b,a
+ld hl,frame_data
+frame_loop:
+ld a,(hl)
+call send
+inc hl
+djnz frame_loop
+frame_done:
+xor a
+ld (frame_len),a
+pop hl
+pop bc
+ret
 ; Independent wire running status in both raw and timed modes.
 send_status:
     ld a,(running)
@@ -686,6 +844,19 @@ ld a,0xfc
 jp z,buffer_finish
 ld a,0xfa
 buffer_finish:
+push af
+ld a,(buffered)
+bit 7,a
+jp nz,finish_legacy
+pop af
+cp 0xfc
+jp z,finish_abort
+ld a,0xf3
+call frame_flush
+jp closefile
+finish_legacy:
+pop af
+finish_abort:
 call send
 jp closefile
 raw_panic:
@@ -747,6 +918,7 @@ ld (running),a
 ld (tx_status),a
 ld (buffered),a
 ld (natural_end),a
+ld (highbaud),a
 wait_clear_release:
     call checkbreak
     ld a,(0x3840)
@@ -992,8 +1164,8 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMMIDI v0.1    ",13,"CLEAR: file list  BREAK: exit",13,0
-prompt: db 13,"RAW MIDI: 2=25Hz, 3=30Hz",13,"FAST NANO: 4=25Hz, 5=30Hz (v0.3 firmware)",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMMIDI v0.2    ",13,"CLEAR: file list  BREAK: exit",13,0
+prompt: db 13,"RAW MIDI: 2=25Hz, 3=30Hz",13,"FAST NANO: 4=25Hz, 5=30Hz (v0.3 firmware)",13,"MIDI CLOCK: 6=25Hz, 7=30Hz (9600)",13,"FAST CLOCK: 8=25Hz, 9=30Hz (19200 FIRMWARE ONLY)",13,"CLEAR: file list  BREAK: exit",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file.",13,0
 stoppedmsg: db 13,"Playback stopped.",13,0
@@ -1001,7 +1173,7 @@ clearmsg: db 13,"Returning to file list.",13,0
 usagemsg: db 13,"Usage: GMMIDI (no filename)  ",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
-dash_title: db "TRS-80 MODEL III GMMIDI V0.1 - GENERAL MIDI                     "
+dash_title: db "TRS-80 MODEL III GMMIDI V0.2 - GENERAL MIDI                     "
 dash_help: db "PLAYING MIDI - CLEAR: FILE LIST  BREAK: EXIT - 16CH TX          "
 dash_ended: db "PLAYBACK ENDED - SEE STATUS BELOW                               "
 dash_columns: db "CH   PRG     BANK     PEAK      CH   PRG     BANK     PEAK      "
@@ -1035,6 +1207,12 @@ part_program: ds 16
 part_bank: ds 16
 part_peak: ds 16
 tx_status: db 0
+clocklabel: db "MIDI CLOCK ON - BUFFERED 9600    "
+fastclocklabel: db "MIDI CLOCK ON - 19200 BAUD       "
+highbaud: db 0
+frame_error: db 13,"Clock frame exceeds 127 MIDI bytes. Playback stopped.",13,0
+frame_len: db 0
+frame_data: ds 127
 buflabel: db "NANO BUFFER ON - 160MS LOOKAHEAD"
 rawlabel: db "RAW MIDI TX - NO NANO LOOKAHEAD "
 sxlen: db 0
