@@ -33,21 +33,19 @@ Both engines use hardware UARTs; no Arduino, NeoSWSerial or USB debug. MIDI DIN 
 
 ## Build or download
 
-**[Windows 11 build guide](WINDOWS11.md)** includes official Pico VS Code extension setup, PowerShell build wrapper and WSL2 alternative.
+Choose your build environment:
+
+| Environment | Setup guide | Build command (from firmware directory) |
+| --- | --- | --- |
+| Windows 11, native | [WINDOWS11.md](WINDOWS11.md) | `.\\build-windows.ps1 -SdkPath $env:PICO_SDK_PATH` |
+| Ubuntu / Debian | [LINUX.md](LINUX.md) | `bash build-linux.sh "$PICO_SDK_PATH"` |
+| Windows 11, WSL2 | [WINDOWS11.md](WINDOWS11.md#wsl2-alternative-matches-linux-ci-toolchain) and [LINUX.md](LINUX.md) | `bash build-linux.sh "$PICO_SDK_PATH"` |
+
+All environments use Pico SDK 2.2.0 and the same four CMake targets.
 
 [GitHub Actions](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions) builds all four profiles, checks UF2 structure and packages them with checksums and Pico CMD files. Select a successful run and its GMIDI-Pico2-UF2 artifact.
 
-Install CMake, Arm GNU embedded toolchain and [Pico SDK](https://github.com/raspberrypi/pico-sdk) with submodules. From a suitable workspace:
-
-```sh
-git clone --branch 2.2.0 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git
-export PICO_SDK_PATH="$PWD/pico-sdk"
-# Change into this firmware directory before running:
-cmake -S . -B build -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-```
-
-For Windows use the dedicated guide above. Copy the matching UF2 from build/ to the BOOTSEL-mounted Pico drive. Start with 9600 baud. CLOCK_LEAD_US is a burst-only setting (40000–160000; default 80000).
+Install the dependencies using the relevant guide, then build and copy one matching UF2 to the BOOTSEL volume. Start with 9600 baud. CLOCK_LEAD_US is a burst-only setting (40000–160000; default 80000).
 
 ## Validation
 
@@ -58,9 +56,9 @@ g++ -std=c++17 -O2 -Wall -Wextra test_native.cpp -o test-native
 ./test-native
 ```
 
-In the previous v2.0 package, all four RP2350 firmware profiles compiled, passed UF2 structural validation and were packaged successfully with the CMD files and SHA-256 checksums in [build 46267995254](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254). [Download firmware package (GitHub sign-in may be required)](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254/artifacts/15311924658). The workflow also reproduced all three Z80 CMD files and passed 87 GMIDI, 36 PICOMIDI and 13 PICOFILE mock checks, 23 Pico engine/flow cases and native parser/upload tests. Hardware playback, CTS polarity and actual MIDI timing remain unverified. For later builds see [Actions](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions).
+The PICOFILE v2.1 [Ubuntu 24.04 CI build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269474660) completed successfully: all four RP2350 firmware profiles compiled, passed UF2 structural checks and were packaged with both Pico CMD files and SHA-256 checksums. All Z80 rebuild, regression and desktop firmware tests passed. [Download the v2.1 build package](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269474660/artifacts/15312994090) (GitHub sign-in may be required). Physical playback and CTS polarity remain unverified. Native Windows and Debian-specific builds have not been independently run.
 
-The prior native UF2s remain compatible with PICOFILE v2.1. The older artifact contains a v2.0 CMD; obtain the new CMD from the repository. Windows build instructions and wrapper have not been executed locally.
+The Windows and Linux wrappers are convenience scripts; they have not been executed against the target toolchains locally. The successful Ubuntu CI used equivalent direct CMake commands.
 
 ## References
 

@@ -33,25 +33,7 @@ From administrator PowerShell:
 ```powershell
 wsl --install -d Ubuntu-24.04
 ```
-Restart if required; open Ubuntu and create the Linux user. Run in Ubuntu:
-```sh
-sudo apt update
-sudo apt install -y git build-essential cmake ninja-build python3 \
-  gcc-arm-none-eabi libnewlib-arm-none-eabi \
-  libstdc++-arm-none-eabi-newlib libusb-1.0-0-dev
-mkdir -p ~/pico-projects
-cd ~/pico-projects
-git clone --branch 2.2.0 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git
-export PICO_SDK_PATH="$PWD/pico-sdk"
-git clone https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out.git
-cd TRS-80-Model-III-Simple-Midi-Out/player/gmidi/firmware/GMIDI_PICO2
-cmake -S . -B build -G Ninja -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel 2
-ls -lh build/*.uf2
-sha256sum build/*.uf2
-explorer.exe .
-```
-Use Linux filesystem for builds. Explorer opens the firmware directory; copy UF2 from build to Windows Downloads. No USB passthrough needed. Set PICO_SDK_PATH again in later Ubuntu sessions to `$HOME/pico-projects/pico-sdk`. First build requires Internet for SDK submodules and possibly picotool.
+Restart if required; open Ubuntu and create the Linux user. Run the dependency installation and SDK/project clone commands in the [Ubuntu / Debian guide](LINUX.md). From the firmware directory, use `bash build-linux.sh "$PICO_SDK_PATH"`. Use Linux filesystem for builds. Run `explorer.exe .` to open the firmware directory; copy UF2 from build-linux to Windows Downloads. No USB passthrough needed. Set PICO_SDK_PATH again in later sessions. First build requires Internet for SDK submodules and possibly picotool.
 
 ## Flash the matching firmware
 
@@ -76,4 +58,4 @@ Disconnect USB. Hold BOOTSEL while reconnecting. Release when RP2350 drive appea
 | BOOTSEL drive missing | USB data cable, hold BOOTSEL during connection |
 | Serial timeout | Match baud, verify GP0/GP1/GP3 connections, common ground and CTS polarity (P toggles) |
 
-References: [official Pico extension](https://github.com/raspberrypi/pico-vscode), [SDK](https://github.com/raspberrypi/pico-sdk), [picotool build notes](https://github.com/raspberrypi/picotool/blob/master/BUILDING.md), [WSL2 Pico setup](https://github.com/raspberrypi/pico-setup). Windows instructions and script have not been executed locally; Linux cross-build is covered by Actions. Physical hardware testing remains pending.
+References: [official Pico extension](https://github.com/raspberrypi/pico-vscode), [SDK](https://github.com/raspberrypi/pico-sdk), [picotool build notes](https://github.com/raspberrypi/picotool/blob/master/BUILDING.md), [WSL2 Pico setup](https://github.com/raspberrypi/pico-setup). Windows instructions and script have not been executed locally; Ubuntu 24.04 cross-build is covered by Actions; Debian-specific and native Windows builds remain unverified. Physical hardware testing remains pending.
