@@ -1,6 +1,6 @@
-# GMIDI Pico 2 v1.0 — primary RS-232 MIDI OUT bridge (experimental)
+# GMIDI Pico 2 v1.1 — primary RS-232 MIDI OUT bridge (experimental)
 
-Native C++17 / Raspberry Pi Pico SDK 2.x firmware for the RP2350 Pico 2 (non-W). Uses the unchanged GMIDI v0.9 Z80 executable and existing RS-232 transport. The [original Nano v0.5 firmware](../GMIDI_NANO/GMIDI_NANO.ino) remains unchanged and available for legacy builds. This is not the separate parallel-port project.
+Native C++17 / Raspberry Pi Pico SDK 2.x firmware for the RP2350 Pico 2 (non-W). Supports the unchanged GMIDI v0.9 Z80 executable and the new [PICOMIDI v1.0 burst player](../../PICOMIDI.md) over the existing RS-232 interface. The [original Nano v0.5 firmware](../GMIDI_NANO/GMIDI_NANO.ino) remains unchanged and available for legacy builds. This is not the separate parallel-port project.
 
 ## Design
 
@@ -8,7 +8,7 @@ Native C++17 / Raspberry Pi Pico SDK 2.x firmware for the RP2350 Pico 2 (non-W).
 - UART1 TX GP4 at 31250 baud, 8N1. TX FIFO disabled to bound bytes queued ahead of MIDI Clock/Stop to the holding register and shift register. TX readiness checked before each normal service step.
 - 16384-byte playback FIFO (32 times the Nano queue), complete-frame eligibility, overflow faults, 64-bit clock interval calculation, bounded all-channel cleanup. Host frame limit remains 127 payload bytes.
 - No Arduino runtime, NeoSWSerial, software UART, per-note bitmap, dynamic allocation or second-core synchronization. Native hardware adapter is new; transport engine derives from Nano v0.5, preserving raw/legacy/framed modes. One core owns the parser/scheduler, RX interrupt handles ingress.
-- Default framed lead 80 ms, legacy lead 160 ms. Configurable 40–160 ms framed lead. Queue capacity is headroom, not a target latency. Two-second stalled-stream timeout. USB/UART stdio disabled.
+- Default framed lead 80 ms, legacy lead 160 ms. Pico burst starts with F6 59h/5Eh and accepts F4 + count (1–8) to expand silent groups. Burst uses a higher queue high-water threshold (12) and avoids the legacy low-water +200 µs slew. Standard modes retain prior thresholds. Configurable 40–160 ms framed lead. Queue capacity is headroom, not a target latency. Two-second stalled-stream timeout. USB/UART stdio disabled.
 - FE clears queued data, closes partial SysEx, stops generated clock and transmits CC64/120/123 on all channels, waits 100 ms after UART drain, discards stale input. No hardware reboot or automatic GM remapping. FC/normal buffered EOF use bounded CC120/64/66/67/123 cleanup on all channels; may cut synth tails. F/G/H startup selection remains on GMIDI.
 
 ## Hardware
@@ -50,7 +50,7 @@ g++ -std=c++17 -O2 -Wall -Wextra test_engine.cpp -o engine-test
 ./engine-test
 ```
 
-Exact committed engine/test blobs fedc411aa78b449ebd360898b42511f056cf4379 and fa24b24956b4b445187fd7fd70ce9b2bf77cbb2d compiled with desktop g++ and passed all nine mocked engine cases: raw, incomplete frame, legacy, backpressure, FE reset/SysEx termination, malformed frame, FC abort, FIFO overflow, framed EOF. Two misleading-indentation warnings in inherited engine code, no errors. SDK 2.2.0 UART functions, RP2350 register names and pico2 board LED definition reviewed against upstream headers. Target SDK/toolchain absent here; no RP2350 cross-build, UF2, electrical test or physical timing measurement. Existing GMIDI.CMD unchanged (Nano wording in some menus refers to compatible bridge).
+Exact v1.1 engine/test blobs 9df0a9c7930b01c863fd62b5757b4ee806a40a8e and d33a360ade5408218f58ddf46003b45c8df23142 compiled with desktop g++ and passed 17 mocked engine cases (nine original plus eight burst/recovery cases). Two inherited misleading-indentation warnings remain. The first SDK build failed because the engine variable panic conflicted with SDK panic(); it is now renamed cleanupActive. The updated [GitHub Actions workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions) compiles both profiles and checks UF2 structure. Physical timing, electrical behavior and audio remain untested. Existing GMIDI.CMD and Nano source unchanged.
 
 9600 and 19200 baud host limits remain 960 and 1920 bytes/s before overhead; MIDI DIN 3125 bytes/s. Large buffers cannot overcome host bandwidth or timing frame limits. No MIDI IN or automatic receiver detection.
 

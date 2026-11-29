@@ -1,6 +1,12 @@
 # TRS-80 Model III — Universal General MIDI player
 
-**GMIDI v0.9 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable; **Pico 2 is the primary bridge**, with the original Nano v0.5 preserved for existing hardware. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
+**PICOMIDI v1.0 (experimental)** is the primary Pico 2-optimised player for the Model III RS-232 MIDI OUT interface. The original GMIDI v0.9 executable and Nano v0.5 firmware remain available for existing installations. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
+
+## Pico 2 optimised player (recommended development target)
+
+[Download PICOMIDI.CMD](player/gmidi/PICOMIDI.CMD) (10,438 bytes; load 6000h–881Dh, entry 6000h). Import as PICOMIDI/CMD and run PICOMIDI from LDOS. Requires **Pico bridge firmware v1.1 or later** (not Nano or Pico v1.0). Default ENTER selects mode 6 (9600 baud, 25 Hz); modes 7/8/9 select the other clock/baud combinations. F/G/H initialisation, hybrid Format 1 RAM/SD conversion, 16-channel dashboard, CLEAR, BREAK and natural EOF return remain. Match the Pico baud profile.
+
+PICOMIDI sends bounded bursts of up to eight timing intervals (267–320 ms nominal), compressing silent intervals into one two-byte command. The RP2350 expands and schedules them in its 16 KiB queue. Host remains paced by LDOS and the original 25/30 Hz resolution; this is not an unpaced upload or microsecond SMF parser. See [protocol, build and test results](player/gmidi/PICOMIDI.md). Legacy GMIDI v0.9 still works with the new bridge.
 
 ## Interface previews
 
@@ -17,7 +23,7 @@ Select a MIDI file using 1–9. For Format 1, ENTER/A attempts RAM conversion; S
 ## Downloads and installation
 
 - [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,396 bytes; load 6000h–87F3h, entry 6000h.
-- **[GMIDI Pico 2 v1.0 firmware and build guide](player/gmidi/firmware/GMIDI_PICO2/README.md)** — native Pico SDK C++ for RP2350; 9600/19200 build targets, dual hardware UARTs, 4 KiB RX ring and 16 KiB playback FIFO. Source and host tests available; UF2 target build pending.
+- **[GMIDI Pico 2 v1.1 firmware and build guide](player/gmidi/firmware/GMIDI_PICO2/README.md)** — native Pico SDK C++ for RP2350; 9600/19200 build targets, dual hardware UARTs, 4 KiB RX ring and 16 KiB playback FIFO. Source and 17 host tests available; [UF2 build workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions) (target status reported by Actions).
 - [Original Nano v0.5 firmware (legacy)](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) — unchanged; classic ATmega328P and NeoSWSerial.
 - [Z80 source](player/gmidi/GMIDI.ASM), [assembler](player/gmidi/build.py), [software regression](player/gmidi/test_gmidi.js).
 
@@ -74,7 +80,7 @@ Both bridges support FE; the original Nano v0.5 uses FE to purge pending data, s
 
 ## Build and test
 
-Pico 2: see the [native firmware build guide](player/gmidi/firmware/GMIDI_PICO2/README.md) using the [official Pico SDK](https://github.com/raspberrypi/pico-sdk). Nine desktop engine tests passed. Cross-compiled UF2 and physical validation are pending. The Z80 player and original Nano source are unchanged.
+Pico 2: see the [native firmware build guide](player/gmidi/firmware/GMIDI_PICO2/README.md) using the [official Pico SDK](https://github.com/raspberrypi/pico-sdk). 17 desktop engine tests passed for v1.1. PICOMIDI passed 30 Z80/FreHD mock checks, including byte-identical expanded wire and tick totals versus GMIDI v0.9. Target compile status is reported by Actions; physical validation remains pending. GMIDI.CMD and the original Nano source are unchanged.
 
 
 From player/gmidi: `python build.py`, then `node test_gmidi.js`. 87 restricted software checks passed: 72 combinations of playback path, initialisation and transport including EOF return, four CLEAR/restart modes, UART failure, frozen guard, default file-controlled startup, four consecutive-song directory tests, explicit BREAK, ENTER repeat, ENTER automatic RAM conversion and changed-only dashboard assertions. Twelve further full-demo comparisons across modes 2, 6 and 8 matched v0.8 serial output and tick positions exactly. Previous CMD reproduced byte-for-byte; new load records round-tripped. Prior hardware reports of no audio and CLEAR failure are not yet confirmed fixed on physical hardware. Nano v0.5 firmware is unchanged; no AVR rebuild or new physical test was performed. No cycle-accurate timing or actual SD writes tested.
