@@ -6,7 +6,7 @@ function cpu(mid,mode,stopAt=-1,scenario=null){
  let m=new Uint8Array(65536),i=0;while(cmd[i]===1){let len=cmd[i+1]||256,addr=cmd[i+2]|cmd[i+3]<<8;m.set(cmd.slice(i+4,i+len+2),addr);i+=len+2}
  let pc=cmd[i+2]|cmd[i+3]<<8,sp=0xf000,r=new Uint8Array(8),z=false,c=false,keys=[49,0,mode.charCodeAt(0)],ki=0,output=[],timeline=[],consoleText="",pos=0,opened=false,port=0x20,size=0,st=0,resp=[],payload=[],status=0x58,dirDone=false,ticks=0,refreshes=0,closed=0;
  m[0x4288]=250;let high=scenario?.high??65535;m[0x4411]=high&255;m[0x4412]=high>>8;
- let baud=[],screen=[],dashboards=[],thresholdRounds=0;let opens=[],paths=[],clearAt=0,clearHeld=0,breakInjected=false; if(scenario)keys=scenario.keys.slice();if(mid[9]===1&&!scenario)keys.splice(2,0,82);let sdFiles={},file=null,openMode=0,writes=0,seeks=0; if(scenario?.existing)sdFiles["/GMIDOUT.MID"]=scenario.existing.slice();
+ let baud=[],screen=[],dashboards=[],thresholdRounds=0,draws=0,events=0;let opens=[],paths=[],clearAt=0,clearHeld=0,breakInjected=false; if(scenario)keys=scenario.keys.slice();if(mid[9]===1&&!scenario)keys.splice(2,0,82);let sdFiles={},file=null,openMode=0,writes=0,seeks=0; if(scenario?.existing)sdFiles["/GMIDOUT.MID"]=scenario.existing.slice();
  const word=a=>m[a]|m[(a+1)&65535]<<8,wr=(a,v)=>{m[a]=v;m[(a+1)&65535]=v>>8},pair=i=>i===3?sp:r[i*2]*256+r[i*2+1],setpair=(i,v)=>{v&=65535;if(i===3)sp=v;else{r[2*i]=v>>8;r[2*i+1]=v}},get=i=>i===6?m[pair(2)]:r[i],set=(i,v)=>{if(i===6)m[pair(2)]=v;else r[i]=v},f=()=>{let a=m[pc];pc=(pc+1)&65535;return a},fw=()=>f()|f()<<8,push=v=>{sp=(sp-2)&65535;wr(sp,v)},pop=()=>{let v=word(sp);sp=(sp+2)&65535;return v},cond=i=>[!z,z,!c,c,false,false,false,false][i];
  function alu(i,v){let a=r[7],x;if(i===0){x=a+v;c=x>255}else if(i===2||i===7){x=a-v;c=x<0}else if(i===4){x=a&v;c=false}else if(i===5){x=a^v;c=false}else if(i===6){x=a|v;c=false}else throw Error("alu "+i);z=(x&255)===0;if(i!==7)r[7]=x}
  function read(p){if(p===0xea)return scenario?.uartFailOnClear&&clearAt>0&&m[sym.return_flag]?0:64;if(p===0xff)return port;if(p===0xcf)return status;if(p===0xc3)return resp.length&255;if(p===0xc2){assert(resp.length,"empty response");return resp.shift()}throw Error("read "+p)}
@@ -30,14 +30,14 @@ function cpu(mid,mode,stopAt=-1,scenario=null){
  else if(st===5){writes++;if(scenario?.diskFull&&writes===scenario.diskFull){status=0x51;return}for(const b of payload)file[pos++]=b;}
  else throw Error("payload "+st)}return}throw Error("unexpected output port "+p)}
  for(let steps=0;steps<30000000;steps++){
-  let p=pc;if(p===0x402d)return {output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds,dashboards,sdFiles,writes,seeks,merged:sym.m_outbase&&word(sym.m_outbase)?Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))):[]};
+  let p=pc;if(p===0x402d)return {steps,draws,events,output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds,dashboards,sdFiles,writes,seeks,merged:sym.m_outbase&&word(sym.m_outbase)?Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))):[]};
   if(p===sym.playback_prompt&&scenario?.convertOnly)return {merged:Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))),sdFiles,writes,seeks,output,consoleText};
   if(p===0x002b){r[7]=ki<keys.length?keys[ki++]:(p===0x002b&&word(sp)===sym.sd_key+6?1:0);pc=pop();continue}if(p===0x0033){consoleText+=String.fromCharCode(r[7]);pc=pop();continue}
   if(p===sym.reset_wait&&!scenario?.frozenGuard)m[0x4288]++;
   if(p===sym.wait_loop){m[0x4288]++;ticks++;if(ticks===stopAt)m[0x3840]=4;if(scenario&&ticks===scenario.clear[clearAt]){m[0x3840]=scenario.both?6:2;clearAt++;clearHeld=3;}}
   if(scenario&&p===sym.wait_clear_release&&clearHeld>0){if(--clearHeld===0)m[0x3840]=0;}
   if(scenario&&scenario.breakDuringClose&&p===sym.close_for_browser&&!breakInjected){m[0x429f]=1;breakInjected=true;}
-  if(p===sym.start_buffer)dashboards.push(Array.from(m.slice(0x3c00,0x4000)));if(p===sym.threshold_loop)thresholdRounds++;if(p===sym.render_parts){refreshes++;screen.push(Array.from(m.slice(0x3cc0,0x3ec0)));}
+  if(p===sym.draw_part_value)draws++;if(p===sym.next_event)events++;if(p===sym.start_buffer)dashboards.push(Array.from(m.slice(0x3c00,0x4000)));if(p===sym.threshold_loop)thresholdRounds++;if(p===sym.render_parts){refreshes++;screen.push(Array.from(m.slice(0x3cc0,0x3ec0)));}
   let op=f();
   if(op>=0x40&&op<=0x7f)set(op>>3&7,get(op&7));
   else if((op&0xc7)===6)set(op>>3&7,f());
@@ -76,13 +76,32 @@ function testSuite(cmd,sym,assert,eq,cpu,decodeFrames){
 const smf=(tracks,format)=>[77,84,104,100,0,0,0,6,0,format,0,tracks.length,0,96,...tracks.flatMap(t=>[77,84,114,107,t.length>>>24,t.length>>>16&255,t.length>>>8&255,t.length&255,...t])];
 let t0=[0,176,0,121,0,176,32,0,0,192,48,0,144,60,85,96,128,60,0,0,255,47,0],t1=[0,185,0,120,0,185,32,0,0,201,0,0,153,38,90,96,137,38,0,0,255,47,0];
 let mid0=smf([t0],0),mid1=smf([t0,t1],1),expected0=[176,0,121,32,0,192,48,144,60,85,128,60,0],expected1=[176,0,121,32,0,192,48,144,60,85,185,0,120,32,0,201,0,153,38,90,128,60,0,137,38,0];let checks=0;
-for(let [kind,mid,merge] of [["F0",mid0,[]],["F1 RAM",mid1,[82]],["F1 SD",mid1,[83]]])for(let [sel,label,sub] of [[71,"GM1 INIT",1],[72,"GM2 INIT",3],[70,"FILE INIT",0]])for(let mode of ["2","3","4","5","6","7","8","9"]){let q=cpu(mid,mode,-1,{keys:[50,0,...merge,sel,Number(mode)+48],clear:[]});assert(q.consoleText.includes("End of MIDI file."),"EOF "+kind+" "+label+" "+mode+" "+q.consoleText.slice(-120));assert(q.output[0]===254,"startup recovery");let wire=q.output.slice(1),music=Number(mode)<4?wire.slice(0,-240):Number(mode)<6?wire.slice(1,-1).filter(x=>x!==248):decodeFrames(wire,["6","8"].includes(mode)?25:30).music;let expected=[...(sub?[240,126,127,9,sub,247]:[]),...(kind==="F0"?expected0:expected1)];assert(eq(music,expected),"wire "+kind+" "+label+" "+mode+" got "+music);assert(String.fromCharCode(...q.dashboards[0].slice(0,64)).includes(label),"dashboard "+label);assert(q.closed>=1&&!q.opened&&q.port===0x20&&q.paths.length===2&&q.sp===0xf000,"EOF browser and close");checks++}
+for(let [kind,mid,merge] of [["F0",mid0,[]],["F1 RAM",mid1,[82]],["F1 SD",mid1,[83]]])for(let [sel,label,sub] of [[71,"GM1 INIT",1],[72,"GM2 INIT",3],[70,"FILE INIT",0]])for(let mode of ["2","3","4","5","6","7","8","9"]){let q=cpu(mid,mode,-1,{keys:[50,0,...merge,sel,Number(mode)+48],clear:[]});assert(q.consoleText.includes("End of MIDI file."),"EOF "+kind+" "+label+" "+mode+" "+q.consoleText.slice(-120));assert(q.output[0]===254,"startup recovery");let wire=q.output.slice(1),music=Number(mode)<4?wire.slice(0,-240):Number(mode)<6?wire.slice(1,-1).filter(x=>x!==248):decodeFrames(wire,["6","8"].includes(mode)?25:30).music;let expected=[...(sub?[240,126,127,9,sub,247]:[]),...(kind==="F0"?expected0:expected1)];assert(eq(music,expected),"wire "+kind+" "+label+" "+mode+" got "+music);assert(String.fromCharCode(...q.dashboards[0].slice(0,64)).includes(label),"dashboard "+label);
+let modeRow=String.fromCharCode(...q.dashboards[0].slice(11*64,12*64));
+let n=Number(mode),kindLabel=["RAW MIDI","NANO BUFFERED","FRAMED CLOCK","FAST CLOCK"][Math.floor((n-2)/2)];
+assert(modeRow.includes("MODE "+mode+" "+kindLabel)&&modeRow.includes("RS-232 "+(n>=8?"19200":"9600"))&&modeRow.includes(n%2?"30HZ":"25HZ")&&modeRow.includes(n>=6?"CLOCK ON":"CLOCK OFF"),"mode text "+modeRow);assert(q.closed>=1&&!q.opened&&q.port===0x20&&q.paths.length===2&&q.sp===0xf000,"EOF browser and close");checks++}
 for(let mode of ["2","4","6","8"]){let q=cpu(mid0,mode,-1,{keys:[50,0,71,Number(mode)+48,51,0,72,50],clear:[6]});let a=q.output.map((v,i)=>v===254?i:-1).filter(i=>i>=0);assert(a.length===3&&eq(q.output.slice(a[2]+1,a[2]+7),[240,126,127,9,3,247])&&q.consoleText.includes("End of MIDI file.")&&q.closed===2&&q.paths.length===3&&q.sp===0xf000,"CLEAR mode "+mode+" "+a);checks++}
 let fail=cpu(mid0,"2",-1,{keys:[50,0,72,50,1],clear:[6],uartFailOnClear:true});assert(fail.consoleText.includes("UART not ready - returning to file list.")&&fail.paths.length===2&&fail.closed===1&&fail.sp===0xf000,"UART failure menu");checks++;
 let frozen=cpu(mid0,"2",-1,{keys:[50,0,72,50,1],clear:[6],frozenGuard:true});assert(frozen.paths.length===2&&frozen.closed===1&&frozen.sp===0xf000,"frozen guard menu");checks++;
 let dflt=cpu(mid0,"2");assert(eq(dflt.output.slice(0,expected0.length+1),[254,...expected0]),"file controlled default");checks++;
 for(let mode of [50,52,54,57]){let q=cpu(mid0,String.fromCharCode(mode),-1,{keys:[49,0,49,0,mode,50,0,mode,1],clear:[]});assert(eq(q.opens,['/SUB/TEST.MID','/SUB/NEXT.MID'])&&eq(q.paths,['/','/SUB','/SUB','/SUB'])&&q.closed===2&&q.sp===0xf000,'two EOF songs in same directory '+mode);let starts=q.output.filter(x=>x===254).length;assert(starts===2,'EOF must not send CLEAR reset');checks++}
 let stop=cpu(mid0,'9',6,{keys:[50,0,57],clear:[]});assert(stop.paths.length===1&&stop.closed===1&&stop.output.at(-1)===252,'BREAK exits without browser');checks++;
+
+// First ENTER defaults to RAW/25Hz/file; second repeats selected GM2/clock settings.
+let enter=cpu(mid0,'2',-1,{keys:[50,0,13,51,0,104,54,50,0,13,1],clear:[]});
+assert(enter.closed===3&&enter.paths.length===4&&enter.sp===0xf000,'ENTER three songs');
+assert(enter.dashboards.length===3,'ENTER dashboards');
+const row=(q,n,i)=>String.fromCharCode(...q.dashboards[n].slice(i*64,i*64+64));
+assert(row(enter,0,0).includes('FILE INIT')&&row(enter,0,11).includes('MODE 2'),'initial ENTER default');
+assert(row(enter,1,0).includes('GM2 INIT')&&row(enter,2,0).includes('GM2 INIT')&&row(enter,2,11).includes('MODE 6'),'remember settings');
+checks++;
+let auto=cpu(mid1,'2',-1,{keys:[50,0,13,13,1],clear:[]});
+assert(eq(auto.output.slice(1,-240),expected1)&&auto.writes===0&&auto.closed===1,'ENTER automatic RAM + play');checks++;
+let sparse=smf([[0,192,42,0,144,60,100,96,128,60,0,96,255,47,0]],0);
+let q=cpu(sparse,'6',-1,{keys:[50,0,54,1],clear:[]});
+assert(q.refreshes>3&&q.draws<q.refreshes*48&&q.draws>0,'changed-only display');
+assert(q.screen.some(x=>String.fromCharCode(...x).includes('01   042')),'program displayed');
+assert(q.screen.some(x=>String.fromCharCode(...x).includes('100')),'peak displayed');checks++;
 return checks;
 }
 console.log('PASS '+testSuite(cmd,sym,assert,eq,cpu,decodeFrames)+' cases');

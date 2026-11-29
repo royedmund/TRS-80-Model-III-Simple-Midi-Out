@@ -1,4 +1,4 @@
-; GMIDI v0.8 - universal MIDI 1.0 player for Model III RS-232.
+; GMIDI v0.9 - universal MIDI 1.0 player for Model III RS-232.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Original project code, MIT license.
 ; Format 0 streaming; Format 1 hybrid RAM/SD conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
@@ -22,6 +22,10 @@ ld (display_on),a
 ld (buffered),a
 ld (natural_end),a
 ld (highbaud),a
+ld (init_mode),a
+ld a,50
+ld (dash_mode),a
+xor a
     ld (return_flag),a
     ld (sd_port_active),a
     call clearbreak
@@ -100,27 +104,36 @@ call rawget
 ld e,a
 ld (remaining),de
 playback_prompt:
-xor a
-ld (init_mode),a
+; Keep the last chosen initialisation and transport for this session.
 ld hl,prompt
+call print
+ld a,(dash_mode)
+call 0x0033
+ld hl,default_end
 call print
 ask:
 call checkbreak
 call 0x002b
 cp 1
 jp z,stop_playback
+cp 13
+jp z,repeat_mode
+cp 50
+jp c,ask_letter
+cp 58
+jp c,choose_mode
+ask_letter:
+and 0xdf
 cp 71
-jp z,select_gm1
-cp 103
 jp z,select_gm1
 cp 72
 jp z,select_gm2
-cp 104
-jp z,select_gm2
 cp 70
 jp z,select_file
-cp 102
-jp z,select_file
+jp ask
+repeat_mode:
+ld a,(dash_mode)
+choose_mode:
 ld (dash_mode),a
     cp 56
     jp z,fastclock25
@@ -766,8 +779,16 @@ res 0,(hl)
 pop hl
 ret
 get:
-    ; Decrement a 32-bit track-byte budget before reading a byte.
-    ; Preserve HL, BC and DE, including across a low-word borrow.
+    ; Fast path: only the least significant byte changes in 255/256 reads.
+    ; Full 32-bit checked borrow path also polls keyboard during long skips.
+    ld a,(remaining)
+    or a
+    jp z,get_borrow
+    dec a
+    ld (remaining),a
+    jp rawget
+get_borrow:
+    call checkbreak
     push hl
     ld hl,(remaining)
     ld a,h
@@ -794,6 +815,8 @@ ld hl,send
 ld (send_midi+1),hl
 xor a
 ld (frame_len),a
+ld hl,frame_data
+ld (frame_ptr),hl
 ld a,(buffered)
 or a
 ret z
@@ -843,21 +866,19 @@ djnz clock_tempo_loop
 ret
 ; Collect only actual MIDI payload, preserving all existing bytes/order.
 frame_midi:
+; Keep a write cursor: avoid BC save/restore and address arithmetic per byte.
 push hl
-push bc
 push af
 ld a,(frame_len)
 cp 127
 jp nc,frame_overflow
-ld c,a
-ld b,0
-ld hl,frame_data
-add hl,bc
 inc a
 ld (frame_len),a
+ld hl,(frame_ptr)
 pop af
 ld (hl),a
-pop bc
+inc hl
+ld (frame_ptr),hl
 pop hl
 ret
 frame_overflow:
@@ -890,6 +911,8 @@ djnz frame_loop
 frame_done:
 xor a
 ld (frame_len),a
+ld hl,frame_data
+ld (frame_ptr),hl
 pop hl
 pop bc
 ret
@@ -1113,19 +1136,21 @@ screen_clear:
     or c
     jp nz,screen_clear
     ld hl,0x3c00
-    ld de,dash_title
-    ld a,(init_mode)
-    or a
-    jp nz,init_title_nonfile
     ld de,dash_title_file
-    jp init_title_copy
-init_title_nonfile:
-    cp 1
-    jp nz,init_title_copy
-    ld de,dash_title_gm1
-init_title_copy:
     ld b,64
     call vcopy
+    ld a,(init_mode)
+    or a
+    jp z,init_title_done
+    ld de,dash_title_gm2
+    cp 1
+    jp nz,init_title_patch
+    ld de,dash_title_gm1
+init_title_patch:
+    ld hl,15390
+    ld b,9
+    call vcopy
+init_title_done:
     call dash_file_info
     ld hl,0x3c80
     ld de,dash_columns
@@ -1143,6 +1168,14 @@ channel_labels:
     ld hl,0x3fc0
     ld (0x4020),hl
     call clear_parts
+    ; Invalid initial cache forces the first update, then redraw only changes.
+    ld hl,part_draw_program
+    ld b,48
+    ld a,254
+clear_draw_cache:
+    ld (hl),a
+    inc hl
+    djnz clear_draw_cache
     ld a,(0x4288)
     ld (last_refresh),a
     ld a,1
@@ -1200,23 +1233,56 @@ dash_track_units:
     ld (15461),a
     ret
 dash_settings:
+    ld hl,0x3ec0
+    ld de,dash_mode_template
+    ld b,64
+    call vcopy
     ld a,(dash_mode)
+    ld (16069),a
+    ; Mode pair indexes 0..3. Multiply by 16 for the short label.
     sub 50
+    srl a
     ld l,a
     ld h,0
     add hl,hl
     add hl,hl
     add hl,hl
     add hl,hl
-    add hl,hl
-    add hl,hl
-    ld de,dash_modes
+    ld de,dash_mode_labels
     add hl,de
     ld d,h
     ld e,l
-    ld hl,0x3ec0
-    ld b,64
+    ld hl,16071
+    ld b,15
     call vcopy
+    ld a,(highbaud)
+    or a
+    jp z,dash_mode_hz
+    ld hl,16093
+    ld de,dash_19200
+    ld b,5
+    call vcopy
+dash_mode_hz:
+    ld a,(dash_mode)
+    bit 0,a
+    jp z,dash_mode_clock
+    ld hl,16100
+    ld (hl),51
+    inc hl
+    ld (hl),48
+dash_mode_clock:
+    ld a,(buffered)
+    or a
+    jp z,dash_mode_source
+    bit 7,a
+    jp nz,dash_mode_source
+    ld hl,16112
+    ld (hl),79
+    inc hl
+    ld (hl),78
+    inc hl
+    ld (hl),32
+dash_mode_source:
     ld de,dash_sources
     ld a,(m_format)
     or a
@@ -1298,11 +1364,6 @@ inc hl
 inc de
 djnz vcopy
 ret
-vblank:
-ld (hl),32
-inc hl
-djnz vblank
-ret
 ; Update shadow state for all channels without touching the MIDI stream.
 observe_two:
     ld a,(running)
@@ -1376,7 +1437,8 @@ render_part_loop:
     ld de,part_program
     add hl,de
     ld a,(hl)
-    call draw_part_value
+    ld de,part_draw_program
+    call draw_if_changed
     ld hl,(part_dest)
     ld de,8
     add hl,de
@@ -1386,7 +1448,8 @@ render_part_loop:
     ld de,part_bank
     add hl,de
     ld a,(hl)
-    call draw_part_value
+    ld de,part_draw_bank
+    call draw_if_changed
     ld hl,(part_dest)
     ld de,9
     add hl,de
@@ -1397,7 +1460,8 @@ render_part_loop:
     add hl,de
     ld a,(hl)
     ld (hl),0
-    call draw_part_value
+    ld de,part_draw_peak
+    call draw_if_changed
     pop bc
     inc c
     ld a,c
@@ -1407,6 +1471,14 @@ render_part_loop:
     pop de
     pop bc
     ret
+draw_if_changed:
+    ; C=channel, DE=last drawn array, A=new value. No screen writes if same.
+    ld l,c
+    ld h,0
+    add hl,de
+    cp (hl)
+    ret z
+    ld (hl),a
 draw_part_value:
     cp 255
     jp z,draw_unknown
@@ -1444,8 +1516,9 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMIDI v0.8  ",13,"CLEAR: file list  BREAK: exit",13,0
-prompt: db 13,"INIT: F=FILE (DEFAULT) G=GM1 H=GM2",13,"2/3 RAW 9600 (25/30Hz)",13,"4/5 BUFFERED 9600 (25/30Hz)",13,"6/7 CLOCK 9600 (25/30Hz)",13,"8/9 CLOCK 19200 (MATCH NANO BAUD)",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMIDI v0.9  ",13,"CLEAR: file list  BREAK: exit",13,0
+prompt: db 13,"F FILE / G GM1 / H GM2 (KEPT)",13,"2/3 RAW  4/5 BUFFER  6/7 CLOCK (9600)",13,"8/9 CLOCK 19200 - MATCH NANO",13,"EVEN 25HZ / ODD 30HZ",13,"ENTER: PLAY MODE ",0
+default_end: db 13,"CLEAR LIST / BREAK EXIT",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file. Returning to file list.",13,0
 stoppedmsg: db 13,"Playback stopped.",13,0
@@ -1453,24 +1526,22 @@ clearmsg: db 13,"Returning to file list.",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
 clear_uart_msg: db 13,"UART not ready - returning to file list.",13,0
-dash_title: db "TRS-80 MODEL III GMIDI V0.8 - GM2 INIT                          "
-dash_title_gm1: db "TRS-80 MODEL III GMIDI V0.8 - GM1 INIT                          "
-dash_title_file: db "TRS-80 MODEL III GMIDI V0.8 - FILE INIT                         "
+dash_title_file: db "TRS-80 MODEL III GMIDI V0.9 - FILE INIT                         "
+dash_title_gm1: db "GM1 INIT "
+dash_title_gm2: db "GM2 INIT "
 init_mode: db 0
 init_msg1: db 13,"GM1 startup selected. Choose 2-9.",13,0
 init_msg2: db 13,"GM2 startup selected. Choose 2-9.",13,0
 init_msgf: db 13,"File-controlled startup. Choose 2-9.",13,0
 dash_file: db "FILE:              FORMAT:   TRACKS: 00                         "
 dash_mode: db 50
-dash_modes:
-db "MODE 2 RAW MIDI       RS-232 9600   25HZ  CLOCK OFF             "
-db "MODE 3 RAW MIDI       RS-232 9600   30HZ  CLOCK OFF             "
-db "MODE 4 NANO BUFFERED  RS-232 9600   25HZ  CLOCK OFF             "
-db "MODE 5 NANO BUFFERED  RS-232 9600   30HZ  CLOCK OFF             "
-db "MODE 6 FRAMED CLOCK   RS-232 9600   25HZ  CLOCK ON              "
-db "MODE 7 FRAMED CLOCK   RS-232 9600   30HZ  CLOCK ON              "
-db "MODE 8 FAST CLOCK     RS-232 19200  25HZ  CLOCK ON              "
-db "MODE 9 FAST CLOCK     RS-232 19200  30HZ  CLOCK ON              "
+dash_mode_template: db "MODE 2 RAW MIDI       RS-232 9600   25HZ  CLOCK OFF             "
+dash_mode_labels:
+db "RAW MIDI        "
+db "NANO BUFFERED   "
+db "FRAMED CLOCK    "
+db "FAST CLOCK      "
+dash_19200: db "19200"
 dash_sources:
 db "SOURCE: FREHD SD - NATIVE FORMAT 0                              "
 db "SOURCE: RAM - CONVERTED FORMAT 1 TO 0                           "
@@ -1510,10 +1581,14 @@ part_dest: dw 0
 part_program: ds 16
 part_bank: ds 16
 part_peak: ds 16
+part_draw_program: ds 16
+part_draw_bank: ds 16
+part_draw_peak: ds 16
 tx_status: db 0
 highbaud: db 0
 frame_error: db 13,"Clock frame exceeds 127 MIDI bytes. Playback stopped.",13,0
 frame_len: db 0
+frame_ptr: dw 0
 frame_data: ds 127
 sxlen: db 0
 sxdata: ds 128
@@ -1912,7 +1987,7 @@ ld hl,sd_cr
 call print
 ret
 sd_rawget:
-call checkbreak
+; Check keyboard on each event, each sector refill and each budget borrow.
 ld a,(sd_avail)
 or a
 jp z,sd_refill
@@ -1926,6 +2001,7 @@ ld (sd_readptr),hl
 pop hl
 ret
 sd_refill:
+call checkbreak
 push bc
 push de
 push hl
@@ -2048,7 +2124,7 @@ sd_slots: ds 126
 ; absolute 32-bit tick positions and running status. Stable tie
 ; order is source track order. Output uses explicit status.
 ; HIGH$ and saved stack cap both the input and output arenas.
-; No FreHD writes. Every byte is bounds checked before access.
+; RAM mode never writes FreHD. SD mode uses create-new output. Bounds checked.
 ; ------------------------------------------------------------
 m_convert:
 ld (m_convsp),sp
@@ -2063,6 +2139,8 @@ call checkbreak
 call 0x002b
 cp 1
 jp z,stop_playback
+cp 13
+jp z,m_auto_select
 and 0xdf
 cp 83
 jp z,m_disk_begin
@@ -2070,6 +2148,7 @@ cp 82
 jp z,m_ram_begin
 cp 65
 jp nz,m_mode_key
+m_auto_select:
 ld a,1
 ld (m_auto),a
 m_ram_begin:
@@ -2570,7 +2649,7 @@ ld (m_out),hl
 pop hl
 ret
 m_ramget:
-call checkbreak
+; get polls on each low-byte borrow; next_event polls each event.
 push hl
 ld hl,(m_playptr)
 ld a,(hl)
@@ -2950,7 +3029,7 @@ ret
 m_disk_limit:
 ld hl,m_disk_limit_msg
 jp finish
-m_menu: db 13,"Format 1: A AUTO  R RAM  S SD (NEW /GMIDOUT.MID)",13,0
+m_menu: db 13,"Format 1: ENTER/A AUTO  R RAM  S SD (NEW /GMIDOUT.MID)",13,0
 m_fallback_msg: db 13,"RAM full. S creates /GMIDOUT.MID, CLEAR cancels.",13,0
 m_disk_msg: db 13,"Merging to new /GMIDOUT.MID. Existing files protected.",13,0
 m_disk_done: db "Format 0 saved. Playing /GMIDOUT.MID.",13,0
