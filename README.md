@@ -67,7 +67,7 @@ Each demo contains its own system-on message and uses channels 2–6 and 10. Use
 
 ## Build and validation
 
-All four RP2350 firmware profiles cross-compiled successfully with Pico SDK 2.2.0 in [build 46267663586](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267663586). The same run reproduced all three Z80 CMD files and passed 87 GMIDI, 36 PICOMIDI and 13 PICOFILE mock checks, 23 Pico engine/flow cases and the native parser/upload tests. The final UF2 packaging validator failed; a revised validator is in the current workflow. Obtain binaries only from a successful [Actions run](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions). Hardware playback, CTS polarity and actual MIDI timing remain unverified.
+All four RP2350 firmware profiles compiled, passed UF2 structural validation and were packaged successfully with the CMD files and SHA-256 checksums in [build 46267995254](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254). [Download firmware package (GitHub sign-in may be required)](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46267995254/artifacts/15311924658). The workflow also reproduced all three Z80 CMD files and passed 87 GMIDI, 36 PICOMIDI and 13 PICOFILE mock checks, 23 Pico engine/flow cases and native parser/upload tests. Hardware playback, CTS polarity and actual MIDI timing remain unverified. For later builds see [Actions](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions).
 
 [Native Pico SDK build guide](player/gmidi/firmware/GMIDI_PICO2/README.md) · [GitHub Actions firmware artifacts](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions).
 
