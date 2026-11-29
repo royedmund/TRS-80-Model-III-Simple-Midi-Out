@@ -21,7 +21,7 @@ GP3 low at MAX3232 TTL input means ready; add 10k pull-up to 3V3 to hold not-rea
 | Net | Access holes and connections |
 |---|---|
 | +5 V | a15 (VBUS pin 40) to upper +5V rail; a44 (AHCT14), j47 (AHCT4), a48 (AHCT10), a45 (AHCT13) to +5V; a54 to +5V, resistor b54–b58 (220Ω), a58 to DIN4 |
-| +3.3 V | a19 (Pico36) to lower +3V3 rail; MAX VCC; j12 and j10 to +3V3, 10k resistors i12–i19 (GP3) and i10–i20 (GP4) |
+| +3.3 V | a19 (Pico36) to lower +3V3 rail; MAX VCC; j37 and j38 to +3V3, 10k resistors g37–g39 (RTS) and i38–i40 (TX); j39 to j19 (GP3), j40 to j20 (GP4) |
 | Ground | a17 (Pico38), j17 (Pico3) to ground rails; j44 (AHCT1), j48 (AHCT5), j50 (AHCT7), a49 (AHCT9), a46 (AHCT12) to ground; MAX GND, DB25 pin7, DIN2 source shield |
 | Host data | MAX R1OUT → j16 (GP1) |
 | Return data | j15 (GP0) → MAX T2IN |
