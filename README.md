@@ -32,7 +32,7 @@ Use a 3.3 V-compatible MAX3232 breakout exposing both drivers and receivers. GP3
 | --- | --- | --- |
 | **[PICOFILE.CMD](player/gmidi/PICOFILE.CMD)** (3,089 bytes) | `picomidi_native_9600.uf2` or `picomidi_native_19200.uf2` | Recommended development target; complete file upload, CRC, acknowledgements and native timing |
 | [PICOMIDI.CMD](player/gmidi/PICOMIDI.CMD) (10,750 bytes) | `gmidi_pico2_9600.uf2` or `gmidi_pico2_19200.uf2` (burst v1.2) | CTS-controlled bursts; Z80 timing and hybrid conversion retained |
-| **[NANOMIDI.CMD](player/gmidi/NANOMIDI.CMD)** (10,195 bytes) | [Nano v0.6 CTS firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) | Dedicated Nano framed-only playback, RTS/CTS |
+| **[NANOMIDI.CMD](player/gmidi/NANOMIDI.CMD)** (10,195 bytes) | [Nano v0.7 CTS firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) | Dedicated Nano framed-only playback, RTS/CTS |
 | [GMIDI.CMD](player/gmidi/GMIDI.CMD) (10,396 bytes) | [Historical Nano v0.5](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/cce99755e87808afae19b09674c9f48178f83193/player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) or compatible Pico burst firmware | Legacy one-way protocol |
 
 Do not mix native-file and burst protocols. Match the host and firmware baud rates. [Firmware build/download guide](player/gmidi/firmware/GMIDI_PICO2/README.md).
@@ -41,7 +41,7 @@ Do not mix native-file and burst protocols. Match the host and firmware baud rat
 
 ![Arduino Nano RS-232 CTS wiring](hardware/nano-rs232-cts.svg)
 
-[New NANOMIDI player, D4 RTS wiring, Arduino IDE/CLI build and tests](player/gmidi/NANOMIDI.md). The classic ATmega328P uses D10 host RX, D1 MIDI TX, D4 software RTS to MAX3232 and a 10k pull-up. Use a 5 V-compatible MAX3232 module on the Nano's USB-derived 5 V rail. No bidirectional data or native-file processing. 31 Z80 mock cases passed; [Nano build workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/nano.yml) compiles both baud profiles. Physical hardware untested.
+[New NANOMIDI player, D4 RTS wiring, Arduino IDE/CLI build and tests](player/gmidi/NANOMIDI.md). The classic ATmega328P uses D10 host RX, D1 MIDI TX, D4 software RTS to MAX3232 and a 10k pull-up. Use a 5 V-compatible MAX3232 module on the Nano's USB-derived 5 V rail. No bidirectional data or native-file processing. 31 Z80 mock cases passed; [Nano build workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/nano.yml) compiles both baud profiles. Nano v0.7 reduces redundant tempo rescaling and foreground flow polling; new build and physical performance remain unverified. The existing NANOMIDI v1.0 host remains compatible.
 
 ## Getting started with PICOFILE
 
