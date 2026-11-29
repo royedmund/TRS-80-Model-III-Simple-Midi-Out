@@ -52,6 +52,7 @@ uint8_t frac=0;
 bool sx=false,terminateSx=false,waiting=false,panic=false;
 enum State:uint8_t {IDLE,STREAM,DRAIN,FAULT}; State state=IDLE;
 uint8_t panicCh=0,panicCC=0,panicByte=0;
+static const uint8_t cleanupCC[]={120,64,66,67,123};
 static bool due(uint32_t a,uint32_t b){return int32_t(a-b)>=0;}
 // Clock phase is measured in units of 1/24 microsecond modulo the tempo.
 // Each LDOS interval advances nominal time but is stretched to the actual
@@ -117,12 +118,12 @@ static void commitFrame(){
 }
 static bool resetRequested=false;
 static void receive(uint8_t b,uint32_t now){
- // Private GMIDI v0.3 CLEAR, reserved outside legal song payload.
+ // FE resets the private transport without changing receiver mapping.
  if(b==0xfe){resetRequested=true;return;}
  // Explicit abort works even in the middle of a record. Reserved F6
  // cannot occur in supported MIDI payloads or tempo/length fields.
  if(b==0xfc){requestPanic();state=IDLE;return;}
- if(b==0xf6){startPending=true;lastInput=now;return;}
+ if(b==0xf6){if(state!=IDLE||startPending){fail();return;}startPending=true;lastInput=now;return;}
  if(startPending){
   startPending=false;if(b!=25&&b!=30){fail();return;}
   start(b,now);return;
@@ -152,9 +153,8 @@ static void servicePanic(){
  if(panicCh==16){panic=false;return;}
  // All Sound Off, pedal release, All Notes Off on all 16 channels.
  // No per-note bitmap needed; preserves GM program and bank state.
- static const uint8_t cc[]={120,64,66,67,123};
  if(panicByte==0)Serial.write(uint8_t(0xb0|panicCh));
- else if(panicByte==1)Serial.write(cc[panicCC]);
+ else if(panicByte==1)Serial.write(cleanupCC[panicCC]);
  else Serial.write(uint8_t(0));
  if(++panicByte==3){panicByte=0;if(++panicCC==5){panicCC=0;++panicCh;}}
 }
@@ -198,10 +198,8 @@ static void resetTransport(){
  Serial.flush(); // drain any bytes already in the hardware UART
  if(endSx)Serial.write(0xf7);
  if(stop)Serial.write(0xfc);
- for(uint8_t ch=0;ch<16;++ch){
-  Serial.write(0xb0|ch);Serial.write(64);Serial.write(uint8_t(0));
-  Serial.write(0xb0|ch);Serial.write(120);Serial.write(uint8_t(0));
-  Serial.write(0xb0|ch);Serial.write(123);Serial.write(uint8_t(0));
+ for(uint8_t ch=0;ch<16;++ch)for(uint8_t cc:cleanupCC){
+  Serial.write(uint8_t(0xb0|ch));Serial.write(cc);Serial.write(uint8_t(0));
  }
  Serial.flush();
  delay(100); // measured from last transmitted byte

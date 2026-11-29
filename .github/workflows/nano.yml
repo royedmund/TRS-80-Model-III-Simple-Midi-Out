@@ -1,0 +1,64 @@
+name: Build Nano CTS firmware
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'player/gmidi/firmware/GMIDI_NANO/**'
+      - 'player/gmidi/firmware/nano-tests/**'
+      - 'player/gmidi/NANOMIDI.*'
+      - 'player/gmidi/GMIDI.ASM'
+      - 'player/gmidi/build*.py'
+      - 'player/gmidi/test*.js'
+      - '.github/workflows/nano.yml'
+  pull_request:
+    paths:
+      - 'player/gmidi/firmware/GMIDI_NANO/**'
+      - 'player/gmidi/firmware/nano-tests/**'
+      - 'player/gmidi/NANOMIDI.*'
+      - 'player/gmidi/GMIDI.ASM'
+      - 'player/gmidi/build*.py'
+      - 'player/gmidi/test*.js'
+      - '.github/workflows/nano.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild and test Z80
+        working-directory: player/gmidi
+        run: |
+          python3 build_nano.py
+          python3 build.py NANOMIDI
+          git diff --exit-code -- NANOMIDI.ASM NANOMIDI.CMD NANOMIDI.MAP
+          node test_nano.js
+      - name: Test flow-control gate
+        working-directory: player/gmidi/firmware/nano-tests
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra test_flow.cpp -o /tmp/nano-flow-test
+          /tmp/nano-flow-test
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install AVR core and NeoSWSerial
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr@1.8.6
+          arduino-cli lib install NeoSWSerial@3.0.5
+      - name: Compile both baud profiles
+        working-directory: player/gmidi
+        run: |
+          mkdir -p nano-dist
+          for baud in 9600 19200; do
+            arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 \
+              --build-property "compiler.cpp.extra_flags=-DHOST_BAUD=${baud}UL" \
+              --output-dir "/tmp/nano-$baud" firmware/GMIDI_NANO
+            cp "/tmp/nano-$baud/GMIDI_NANO.ino.hex" "nano-dist/GMIDI_NANO_${baud}.hex"
+          done
+          cp NANOMIDI.CMD nano-dist/
+          (cd nano-dist && sha256sum *.hex *.CMD > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NANOMIDI-CTS
+          path: player/gmidi/nano-dist/
+          if-no-files-found: error

@@ -1,6 +1,6 @@
 # GMIDI v0.9 — retained Nano-compatible player
 
-Legacy documentation only. For new hardware use [PICOFILE and the bidirectional Pico 2 wiring](../../README.md).
+Legacy documentation only. For current Nano hardware see [NANOMIDI v1.0 and firmware v0.6](NANOMIDI.md). For new hardware use [PICOFILE and the bidirectional Pico 2 wiring](../../README.md).
 
 ## Interface previews
 
@@ -16,7 +16,7 @@ Select a MIDI file using 1–9. For Format 1, ENTER/A attempts RAM conversion; S
 
 ## Installation
 
-[GMIDI.CMD](GMIDI.CMD) — 10,396 bytes; load 6000h–87F3h. [Nano v0.5 firmware](firmware/GMIDI_NANO/GMIDI_NANO.ino), classic ATmega328P with NeoSWSerial. Use binary IMPORT2 as GMIDI/CMD, LDOS 5.3.1, Model III 48 KB and FreHD. Place MIDI files on FAT SD. Run GMIDI, select file and begin with RAW 9600 and the matching LDOS tick rate. Compatible Pico burst firmware can also accept the original protocol.
+[GMIDI.CMD](GMIDI.CMD) — 10,396 bytes; load 6000h–87F3h. [Nano v0.5 firmware (historical revision)](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/cce99755e87808afae19b09674c9f48178f83193/player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino), classic ATmega328P with NeoSWSerial. Use binary IMPORT2 as GMIDI/CMD, LDOS 5.3.1, Model III 48 KB and FreHD. Place MIDI files on FAT SD. Run GMIDI, select file and begin with RAW 9600 and the matching LDOS tick rate. Compatible Pico burst firmware can also accept the original protocol.
 
 ## Legacy hardware — original Nano
 

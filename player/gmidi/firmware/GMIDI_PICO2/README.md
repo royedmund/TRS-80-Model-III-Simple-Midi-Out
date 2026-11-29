@@ -1,6 +1,6 @@
 # Pico 2 MIDI OUT firmware — native and burst
 
-Native C++17 / official Pico SDK 2.2.0, RP2350 Pico 2 non-W. Native file mode is the primary development target. The original Nano firmware remains unchanged.
+Native C++17 / official Pico SDK 2.2.0, RP2350 Pico 2 non-W. Native file mode is the primary development target. The Nano CTS firmware is developed independently; see [NANOMIDI](../../NANOMIDI.md).
 
 ## Firmware profiles
 

@@ -1,6 +1,6 @@
 # TRS-80 Model III — Universal MIDI OUT
 
-**PICOFILE v2.1** is the primary development version. The Model III browses the FreHD SD card and uploads the original Standard MIDI File to a Raspberry Pi Pico 2, which handles track merging, tempo and MIDI playback. The original Arduino Nano and Pico burst players remain available for existing hardware.
+**PICOFILE v2.1** is the primary development version. The Model III browses the FreHD SD card and uploads the original Standard MIDI File to a Raspberry Pi Pico 2, which handles track merging, tempo and MIDI playback. The updated Arduino Nano CTS player and Pico burst player remain available for existing hardware.
 
 ## Hardware option A — MidiMuso picoMIDI V1.1
 
@@ -32,9 +32,14 @@ Use a 3.3 V-compatible MAX3232 breakout exposing both drivers and receivers. GP3
 | --- | --- | --- |
 | **[PICOFILE.CMD](player/gmidi/PICOFILE.CMD)** (3,089 bytes) | `picomidi_native_9600.uf2` or `picomidi_native_19200.uf2` | Recommended development target; complete file upload, CRC, acknowledgements and native timing |
 | [PICOMIDI.CMD](player/gmidi/PICOMIDI.CMD) (10,750 bytes) | `gmidi_pico2_9600.uf2` or `gmidi_pico2_19200.uf2` (burst v1.2) | CTS-controlled bursts; Z80 timing and hybrid conversion retained |
-| [GMIDI.CMD](player/gmidi/GMIDI.CMD) (10,396 bytes) | [Original Nano v0.5](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) or compatible Pico burst firmware | Legacy one-way protocol |
+| **[NANOMIDI.CMD](player/gmidi/NANOMIDI.CMD)** (10,195 bytes) | [Nano v0.6 CTS firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) | Dedicated Nano framed-only playback, RTS/CTS |
+| [GMIDI.CMD](player/gmidi/GMIDI.CMD) (10,396 bytes) | [Historical Nano v0.5](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/cce99755e87808afae19b09674c9f48178f83193/player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) or compatible Pico burst firmware | Legacy one-way protocol |
 
 Do not mix native-file and burst protocols. Match the host and firmware baud rates. [Firmware build/download guide](player/gmidi/firmware/GMIDI_PICO2/README.md).
+
+## Arduino Nano with hardware flow control
+
+[New NANOMIDI player, D4 RTS wiring, Arduino IDE/CLI build and tests](player/gmidi/NANOMIDI.md). The classic ATmega328P uses D10 host RX, D1 MIDI TX, D4 software RTS to MAX3232 and a 10k pull-up. Use a 5 V-compatible MAX3232 module on the Nano's USB-derived 5 V rail. No bidirectional data or native-file processing. 31 Z80 mock cases passed; [Nano build workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/nano.yml) compiles both baud profiles. Physical hardware untested.
 
 ## Getting started with PICOFILE
 
@@ -87,7 +92,7 @@ The PICOFILE v2.1 [Ubuntu 24.04 CI build](https://github.com/royedmund/TRS-80-Mo
 ## Retained implementations
 
 - [PICOMIDI v1.1 — burst player, CTS, benchmarks and controls](player/gmidi/PICOMIDI.md): useful for streaming files or keeping the original dashboard and hybrid conversion workflow.
-- [GMIDI v0.9 — legacy Nano installation, controls and hardware](player/gmidi/GMIDI-LEGACY.md): unchanged original player and Nano sketch.
+- [GMIDI v0.9 — legacy Nano installation, controls and hardware](player/gmidi/GMIDI-LEGACY.md): unchanged original player and archived v0.5 Nano sketch (use NANOMIDI for new CTS hardware).
 - [Legacy performance measurements](player/gmidi/PERFORMANCE.md).
 
 ## Credits
