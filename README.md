@@ -4,6 +4,8 @@
 
 ## Hardware option A — MidiMuso picoMIDI V1.1
 
+Board supplier: [MidiMuso picoMIDI on Tindie](https://www.tindie.com/products/Robertron2084/pico-midi/). This implementation is powered exclusively by +5 V from the Pico 2 USB connector. No external 12 V or Eurorack supply; J16 USB power override remains open. The MAX3232 uses the Pico's regulated 3.3 V output, while the MIDI output buffers and AHCT125 use USB VBUS.
+
 ![MidiMuso interface connection diagram](hardware/midimuso-pico2-rs232.svg)
 
 [Complete MidiMuso wiring, jumper configuration and first-test procedure](hardware/midimuso-pico2-rs232.md) · [MidiMuso BOM](hardware/midimuso-pico2-bom.csv). Uses the same native PICOFILE v2.1 firmware, RS-232/CTS pin assignments and UART1 GP4 playback. Initial configuration mirrors two MIDI OUT sockets; external 74AHCT125 level shift feeds selector commons with all shunts removed. MIDI IN and DIP switches unused. Experimental, not electrically tested.

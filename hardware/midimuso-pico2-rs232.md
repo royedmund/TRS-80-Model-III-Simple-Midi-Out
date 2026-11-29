@@ -4,9 +4,13 @@ Alternative hardware for PICOFILE v2.1; experimental, not electrically tested. B
 
 ![Connection diagram](midimuso-pico2-rs232.svg)
 
+## Board supplier
+
+[Purchase the MidiMuso picoMIDI board on Tindie](https://www.tindie.com/products/Robertron2084/pico-midi/). Check the listing for current stock and kit contents.
+
 ## 1. Board configuration
 
-Fit a Raspberry Pi Pico 2 (not original RP2040 Pico) in the correct orientation, USB toward the selector banks. Use USB power only, leave J16 USB power override open and disconnect both external 12V and Eurorack power. Follow manufacturer's assembly instructions. J5 is the exposed GPIO0–15 header; J7 exposes the remaining pins and supply rails. Verify the silkscreen and continuity before connecting.
+Fit a Raspberry Pi Pico 2 (not original RP2040 Pico) in the correct orientation, USB toward the selector banks. The complete interface is powered exclusively by +5 V from the Pico 2 USB connector. USB VBUS (J7 / physical pin 40) powers the onboard 4050 and external 74AHCT125. The Pico's regulated 3V3 OUT (J7 / physical pin 36) powers the MAX3232 and pull-ups. Use a common signal ground, leave J16 USB power override open, and do not connect external 12 V or Eurorack power. Do not join VBUS and 3V3 or inject power into VBUS from a second supply. Follow manufacturer's assembly instructions. J5 is the exposed GPIO0–15 header; J7 exposes the remaining pins and supply rails. Verify the silkscreen and continuity before connecting.
 
 | Selector | Factory default | First prototype |
 |---|---|---|
