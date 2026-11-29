@@ -6,6 +6,10 @@ The current Nano implementation is a dedicated, framed-only player for the TRS-8
 
 ## Hardware
 
+![Arduino Nano RS-232 CTS wiring](../../hardware/nano-rs232-cts.svg)
+
+Use the wiring table below as the authoritative pin list. Verify the actual MAX3232 breakout pin labels; its unused T2IN must be tied to a valid logic level if not already terminated on the module. See the [MAX3232 datasheet](https://www.ti.com/lit/ds/symlink/max3232.pdf).
+
 USB +5 V powers the classic Nano and a **5 V-compatible MAX3232 module**. Verify that the actual breakout accepts 5 V supply/logic and exposes both transmit drivers; if it is 3.3 V-only, use appropriate level conversion instead. Never connect RS-232 voltage to Nano pins.
 
 | TRS-80 DB25 | MAX3232 | Nano |
