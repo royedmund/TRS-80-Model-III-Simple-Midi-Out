@@ -35,6 +35,17 @@ Use Model III with 48 KB, LDOS 5.3.1 and FreHD. Import CMD in binary as GMIDI/CM
 
 TRS-80 TXD → 3.3 V MAX3232 → Pico GP1/UART0 RX; GP4/UART1 TX → 5 V 74AHCT125 → DIN MIDI OUT. Do not reuse the Nano's direct 5 V GPIO output circuit on Pico. See [wiring and SDK build instructions](player/gmidi/firmware/GMIDI_PICO2/README.md) and [Pico 2 BOM](hardware/pico2-bom.csv).
 
+### Breadboard layout illustration
+
+> **Illustrative only — not a validated wiring diagram.** The generated image contains incorrect physical pin positions and some incorrect 74AHCT125 pin labels. Do not wire the circuit from the picture. Follow the [pin-by-pin wiring table](player/gmidi/firmware/GMIDI_PICO2/README.md#hardware) and the component datasheets instead. In particular, Pico GP1 is physical pin 2, GP4 is pin 6, 3V3 OUT is pin 36 and VBUS is pin 40. On the 74AHCT125, output 1Y is pin 3; unused /OE pins are 4, 10 and 13, unused inputs are 5, 9 and 12, and unused outputs are 6, 8 and 11. Verify MAX3232 R1OUT and DIN socket pin numbering before applying power.
+
+<details>
+<summary>Show conceptual breadboard illustration (image upload pending)</summary>
+
+![Conceptual Pico 2 MIDI OUT breadboard illustration — not a wiring reference](hardware/trs_80_to_midi_interface_wiring_guide.png)
+
+</details>
+
 ## Legacy hardware — original Nano
 
 ![RS-232 MIDI OUT prototype](hardware/minimal-midi-out.svg)
