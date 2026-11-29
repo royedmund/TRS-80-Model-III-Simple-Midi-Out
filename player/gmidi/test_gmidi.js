@@ -10,9 +10,16 @@ function cpu(mid,mode,stopAt=-1,scenario=null,program=cmd,labels=sym){
  let baud=[],screen=[],dashboards=[],thresholdRounds=0,draws=0,events=0;let opens=[],paths=[],clearAt=0,clearHeld=0,breakInjected=false; if(scenario)keys=scenario.keys.slice();if(mid[9]===1&&!scenario)keys.splice(2,0,82);let sdFiles={},file=null,openMode=0,writes=0,seeks=0; if(scenario?.existing)sdFiles["/GMIDOUT.MID"]=scenario.existing.slice();
  const word=a=>m[a]|m[(a+1)&65535]<<8,wr=(a,v)=>{m[a]=v;m[(a+1)&65535]=v>>8},pair=i=>i===3?sp:r[i*2]*256+r[i*2+1],setpair=(i,v)=>{v&=65535;if(i===3)sp=v;else{r[2*i]=v>>8;r[2*i+1]=v}},get=i=>i===6?m[pair(2)]:r[i],set=(i,v)=>{if(i===6)m[pair(2)]=v;else r[i]=v},f=()=>{let a=m[pc];pc=(pc+1)&65535;return a},fw=()=>f()|f()<<8,push=v=>{sp=(sp-2)&65535;wr(sp,v)},pop=()=>{let v=word(sp);sp=(sp+2)&65535;return v},cond=i=>[!z,z,!c,c,false,false,false,false][i];
  function alu(i,v){let a=r[7],x;if(i===0){x=a+v;c=x>255}else if(i===2||i===7){x=a-v;c=x<0}else if(i===4){x=a&v;c=false}else if(i===5){x=a^v;c=false}else if(i===6){x=a|v;c=false}else throw Error("alu "+i);z=(x&255)===0;if(i!==7)r[7]=x}
- function read(p){if(p===0xea)return scenario?.uartFailOnClear&&clearAt>0&&m[sym.return_flag]?0:64;if(p===0xff)return port;if(p===0xcf)return status;if(p===0xc3)return resp.length&255;if(p===0xc2){assert(resp.length,"empty response");return resp.shift()}throw Error("read "+p)}
+ let ctsReads=0,blockedReads=0,ctsLast=true;
+ function read(p){if(p===0xe8){
+  ctsReads++;
+  let blocked=!!(scenario?.ctsStuck||(scenario?.ctsPauseAt===output.length&&blockedReads<(scenario?.ctsPauseReads??0)));
+  if(blocked){blockedReads++;if(scenario?.ctsKeyAt===blockedReads){m[0x3840]=scenario.ctsKey??4;if(scenario.ctsKey===2)clearHeld=3;}}
+  ctsLast=!blocked;
+  return (ctsLast!==!!scenario?.ctsInvert)?128:0;
+ }if(p===0xea)return scenario?.uartFailOnClear&&clearAt>0&&m[sym.return_flag]?0:64;if(p===0xff)return port;if(p===0xcf)return status;if(p===0xc3)return resp.length&255;if(p===0xc2){assert(resp.length,"empty response");return resp.shift()}throw Error("read "+p)}
  function write(p,v){
- if(p===0xec){port=v;return}if(p===0xe9){baud.push(v);return}if([0xe8,0xea].includes(p))return;if(p===0xeb){output.push(v);timeline.push(ticks);return}
+ if(p===0xec){port=v;return}if(p===0xe9){baud.push(v);return}if([0xe8,0xea].includes(p))return;if(p===0xeb){if(sym.flow_wait)assert(ctsLast,'TX while CTS blocked');output.push(v);timeline.push(ticks);return}
  if(p===0xc3){size=v||256;return}
  if(p===0xc4){payload=[];resp=[];status=0x58;st=v;
   if(v===0)resp=[1,2,3,4,5,6];
@@ -31,9 +38,10 @@ function cpu(mid,mode,stopAt=-1,scenario=null,program=cmd,labels=sym){
  else if(st===5){writes++;if(scenario?.diskFull&&writes===scenario.diskFull){status=0x51;return}for(const b of payload)file[pos++]=b;}
  else throw Error("payload "+st)}return}throw Error("unexpected output port "+p)}
  for(let steps=0;steps<30000000;steps++){
-  let p=pc;if(p===0x402d)return {steps,draws,events,output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds,dashboards,sdFiles,writes,seeks,merged:sym.m_outbase&&word(sym.m_outbase)?Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))):[]};
+  let p=pc;if(p===0x402d)return {steps,draws,events,ctsReads,blockedReads,output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds,dashboards,sdFiles,writes,seeks,merged:sym.m_outbase&&word(sym.m_outbase)?Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))):[]};
   if(p===sym.playback_prompt&&scenario?.convertOnly)return {merged:Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))),sdFiles,writes,seeks,output,consoleText};
   if(p===0x002b){r[7]=ki<keys.length?keys[ki++]:(p===0x002b&&word(sp)===sym.sd_key+6?1:0);pc=pop();continue}if(p===0x0033){consoleText+=String.fromCharCode(r[7]);pc=pop();continue}
+  if(p===sym.flow_wait&&!scenario?.frozenCTS)m[0x4288]++;
   if(p===sym.reset_wait&&!scenario?.frozenGuard)m[0x4288]++;
   if(p===sym.wait_loop){m[0x4288]++;ticks++;if(ticks===stopAt)m[0x3840]=4;if(scenario&&ticks===scenario.clear[clearAt]){m[0x3840]=scenario.both?6:2;clearAt++;clearHeld=3;}}
   if(scenario&&p===sym.wait_clear_release&&clearHeld>0){if(--clearHeld===0)m[0x3840]=0;}

@@ -1,4 +1,4 @@
-; PICOMIDI v1.0 - Pico 2 burst transport, derived from GMIDI v0.9.
+; PICOMIDI v1.1 - Pico 2 burst transport with CTS, derived from GMIDI v0.9.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Original project code, MIT license.
 ; Format 0 streaming; Format 1 hybrid RAM/SD conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
@@ -104,6 +104,8 @@ call rawget
 ld e,a
 ld (remaining),de
 playback_prompt:
+xor a
+ld (flow_cleanup),a
 ; Keep the last chosen initialisation and transport for this session.
 ld hl,prompt
 call print
@@ -130,7 +132,18 @@ cp 72
 jp z,select_gm2
 cp 70
 jp z,select_file
+cp 80
+jp z,cts_toggle
 jp ask
+cts_toggle:
+ld a,(cts_invert)
+xor 128
+ld (cts_invert),a
+ld hl,cts_highmsg
+or a
+jp z,show_selection
+ld hl,cts_lowmsg
+jp show_selection
 repeat_mode:
 ld a,(dash_mode)
 choose_mode:
@@ -967,40 +980,72 @@ ret
 send_midi:
 jp send
 send:
+; CTS is read-only E8 bit 7; EA bit 6 is UART holding register empty.
+; Fast path polls both before each byte. Never bypass CTS on abort/reset.
 push bc
 ld c,a
-ld b,0
-send_poll:
 in a,(0xea)
 bit 6,a
+jp z,flow_wait_init
+ld a,(cts_invert)
+ld b,a
+in a,(0xe8)
+xor b
+bit 7,a
 jp nz,send_ready
-djnz send_poll
-; A failed send must not be mistaken for successful EOF.
-xor a
-ld (natural_end),a
-; Preserve browser return even if UART cleanup fails.
-ld a,(return_flag)
+flow_wait_init:
+push de
+ld de,0
+ld a,(0x4288)
+ld (flow_start),a
+flow_wait:
+; Do not recurse into finish while sending cleanup.
+ld a,(flow_cleanup)
 or a
-jp nz,clear_uart_timeout
-xor a
-ld (playing),a
-ld hl,uartmsg
-jp finish
-clear_uart_timeout:
-xor a
-ld (playing),a
-ld hl,clear_uart_msg
-jp finish
+jp nz,flow_check_time
+call checkbreak
+flow_check_time:
+ld a,(flow_start)
+ld b,a
+ld a,(0x4288)
+sub b
+cp 75
+jp nc,flow_timeout
+dec de
+ld a,d
+or e
+jp z,flow_timeout
+in a,(0xea)
+bit 6,a
+jp z,flow_wait
+ld a,(cts_invert)
+ld b,a
+in a,(0xe8)
+xor b
+bit 7,a
+jp z,flow_wait
+pop de
 send_ready:
 ld a,c
 out (0xeb),a
 pop bc
 ret
+flow_timeout:
+; Cannot deliver an abort if the receiver refuses data. Leave no
+; partial success indication; bridge stall watchdog is the fallback.
+xor a
+ld (natural_end),a
+ld (playing),a
+ld hl,flow_timeout_msg
+jp finish
+
 bad:
 ld hl,badmsg
 finish:
     ld sp,(savedsp)
     push hl
+ld a,1
+ld (flow_cleanup),a
 ld a,(playing)
 or a
 jp z,closefile
@@ -1371,6 +1416,18 @@ dash_dec_emit:
     dec a
     ld (dash_num_count),a
     jp nz,dash_dec_digit
+    ld hl,0x3fc0
+    ld de,flow_dash
+    ld b,64
+    call vcopy
+    ld a,(cts_invert)
+    or a
+    jp z,flow_dash_done
+    ld hl,0x3fc0+10
+    ld de,flow_dash_low
+    ld b,4
+    call vcopy
+flow_dash_done:
     ld hl,0x3f80
     ld de,dash_help
     ld b,64
@@ -1550,8 +1607,8 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III PICOMIDI v1.0",13,"PICO 2 BURST FIRMWARE REQUIRED",13,0
-prompt: db 13,"F FILE / G GM1 / H GM2 (KEPT)",13,"6/7 PICO BURST 9600",13,"8/9 PICO BURST 19200 - MATCH UF2",13,"EVEN 25HZ / ODD 30HZ",13,"ENTER: PLAY MODE ",0
+banner: db 13,"TRS-80 MODEL III PICOMIDI v1.1",13,"PICO 2 FLOW CONTROL REQUIRED",13,0
+prompt: db 13,"F FILE / G GM1 / H GM2 (KEPT)",13,"6/7 PICO BURST 9600",13,"8/9 PICO BURST 19200 - MATCH UF2",13,"EVEN 25HZ / ODD 30HZ",13,"P: CTS POLARITY (DEFAULT HIGH)",13,"ENTER: PLAY MODE ",0
 default_end: db 13,"CLEAR LIST / BREAK EXIT",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file. Returning to file list.",13,0
@@ -1560,7 +1617,7 @@ clearmsg: db 13,"Returning to file list.",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
 clear_uart_msg: db 13,"UART not ready - returning to file list.",13,0
-dash_title_file: db "TRS-80 MODEL III PICO  V1.0 - FILE INIT                         "
+dash_title_file: db "TRS-80 MODEL III PICO  V1.1 - FILE INIT                         "
 dash_title_gm1: db "GM1 INIT "
 dash_title_gm2: db "GM2 INIT "
 init_mode: db 0
@@ -1621,6 +1678,14 @@ part_draw_peak: ds 16
 tx_status: db 0
 highbaud: db 0
 frame_error: db 13,"Clock frame exceeds 127 MIDI bytes. Playback stopped.",13,0
+flow_dash: db "CTS READY HIGH - HARDWARE FLOW CONTROL                          "
+flow_dash_low: db "LOW "
+cts_invert: db 0
+flow_cleanup: db 0
+flow_start: db 0
+cts_highmsg: db 13,"CTS READY: E8 BIT 7 HIGH",13,0
+cts_lowmsg: db 13,"CTS READY: E8 BIT 7 LOW",13,0
+flow_timeout_msg: db 13,"CTS/UART TIMEOUT - CHECK PICO AND CABLE",13,0
 pico_pending: db 0
 frame_len: db 0
 frame_ptr: dw 0

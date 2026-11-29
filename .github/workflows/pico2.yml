@@ -7,6 +7,7 @@ on:
       - '.github/workflows/pico2.yml'
       - 'player/gmidi/GMIDI.ASM'
       - 'player/gmidi/PICOMIDI.*'
+      - 'player/gmidi/PICOFILE.*'
       - 'player/gmidi/build*.py'
       - 'player/gmidi/test*.js'
   pull_request:
@@ -15,6 +16,7 @@ on:
       - '.github/workflows/pico2.yml'
       - 'player/gmidi/GMIDI.ASM'
       - 'player/gmidi/PICOMIDI.*'
+      - 'player/gmidi/PICOFILE.*'
       - 'player/gmidi/build*.py'
       - 'player/gmidi/test*.js'
 permissions:
@@ -36,16 +38,20 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra test_engine.cpp -o engine-test
           ./engine-test
-      - name: Rebuild and validate both Z80 players
+          g++ -std=c++17 -O2 -Wall -Wextra test_native.cpp -o test-native
+          ./test-native
+      - name: Rebuild and validate Z80 players
         working-directory: player/gmidi
         run: |
           python3 build.py
           python3 build_pico.py
           python3 build.py PICOMIDI
-          git diff --exit-code -- GMIDI.CMD GMIDI.MAP PICOMIDI.ASM PICOMIDI.CMD PICOMIDI.MAP
+          python3 build.py PICOFILE
+          git diff --exit-code -- GMIDI.CMD GMIDI.MAP PICOMIDI.ASM PICOMIDI.CMD PICOMIDI.MAP PICOFILE.CMD PICOFILE.MAP
           node test_gmidi.js
           node test_pico.js
-      - name: Cross-compile both profiles
+          node test_picofile.js
+      - name: Cross-compile four profiles
         working-directory: player/gmidi/firmware/GMIDI_PICO2
         run: |
           cmake -S . -B build -G Ninja -DPICO_BOARD=pico2 -DPICO_SDK_PATH="$RUNNER_TEMP/pico-sdk" -DCMAKE_BUILD_TYPE=Release
@@ -54,11 +60,11 @@ jobs:
         working-directory: player/gmidi/firmware/GMIDI_PICO2
         run: |
           mkdir -p dist
-          cp build/gmidi_pico2_9600.uf2 build/gmidi_pico2_19200.uf2 dist/
+          cp build/gmidi_pico2_9600.uf2 build/gmidi_pico2_19200.uf2 build/picomidi_native_9600.uf2 build/picomidi_native_19200.uf2 dist/
           python3 - <<'PY'
           import pathlib, struct
           files = sorted(pathlib.Path('dist').glob('*.uf2'))
-          assert len(files) == 2
+          assert len(files) == 4
           for p in files:
               b = p.read_bytes()
               assert b and len(b) % 512 == 0
@@ -74,8 +80,8 @@ jobs:
               print(p.name,len(b),'bytes; RP2350 Arm Secure family verified')
           assert files[0].read_bytes() != files[1].read_bytes()
           PY
-          cp ../../PICOMIDI.CMD dist/
-          cd dist && sha256sum *.uf2 PICOMIDI.CMD > SHA256SUMS.txt
+          cp ../../PICOMIDI.CMD ../../PICOFILE.CMD dist/
+          cd dist && sha256sum *.uf2 *.CMD > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: GMIDI-Pico2-UF2

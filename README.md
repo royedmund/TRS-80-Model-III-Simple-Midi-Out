@@ -1,10 +1,14 @@
 # TRS-80 Model III — Universal General MIDI player
 
-**PICOMIDI v1.0 (experimental)** is the primary Pico 2-optimised player for the Model III RS-232 MIDI OUT interface. The original GMIDI v0.9 executable and Nano v0.5 firmware remain available for existing installations. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
+**PICOFILE v2.0 (experimental)** is the native-file development target; PICOMIDI v1.1 remains the burst player for the Model III RS-232 MIDI OUT interface. The original GMIDI v0.9 executable and Nano v0.5 firmware remain available for existing installations. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
 
-## Pico 2 optimised player (recommended development target)
+## Native-file Pico 2 player
 
-[Download PICOMIDI.CMD](player/gmidi/PICOMIDI.CMD) (10,438 bytes; load 6000h–881Dh, entry 6000h). Import as PICOMIDI/CMD and run PICOMIDI from LDOS. Requires **Pico bridge firmware v1.1 or later** (not Nano or Pico v1.0). Default ENTER selects mode 6 (9600 baud, 25 Hz); modes 7/8/9 select the other clock/baud combinations. F/G/H initialisation, hybrid Format 1 RAM/SD conversion, 16-channel dashboard, CLEAR, BREAK and natural EOF return remain. Match the Pico baud profile.
+[Download PICOFILE.CMD](player/gmidi/PICOFILE.CMD) — 3,041 bytes. Original MIDI upload, 128-byte CRC-checked blocks, acknowledgements, 256 KiB file arena, 64 tracks, native merging and microsecond timing. No FreHD writes. Requires native UF2 and [bidirectional wiring](hardware/pico2-bidirectional.md). [Native protocol and operation](player/gmidi/PICOFILE.md). Target compilation and hardware test pending.
+
+## Pico 2 burst player
+
+[Download PICOMIDI.CMD](player/gmidi/PICOMIDI.CMD) (10,750 bytes; load 6000h–8951h, entry 6000h). Import as PICOMIDI/CMD and run PICOMIDI from LDOS. Requires **Pico burst firmware v1.2 with CTS wiring** (not Nano or Pico v1.0). Default ENTER selects mode 6 (9600 baud, 25 Hz); modes 7/8/9 select the other clock/baud combinations. F/G/H initialisation, hybrid Format 1 RAM/SD conversion, 16-channel dashboard, CLEAR, BREAK and natural EOF return remain. Match the Pico baud profile.
 
 PICOMIDI sends bounded bursts of up to eight timing intervals (267–320 ms nominal), compressing silent intervals into one two-byte command. The RP2350 expands and schedules them in its 16 KiB queue. Host remains paced by LDOS and the original 25/30 Hz resolution; this is not an unpaced upload or microsecond SMF parser. See [protocol, build and test results](player/gmidi/PICOMIDI.md). Legacy GMIDI v0.9 still works with the new bridge.
 
@@ -23,7 +27,7 @@ Select a MIDI file using 1–9. For Format 1, ENTER/A attempts RAM conversion; S
 ## Downloads and installation
 
 - [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,396 bytes; load 6000h–87F3h, entry 6000h.
-- **[GMIDI Pico 2 v1.1 firmware and build guide](player/gmidi/firmware/GMIDI_PICO2/README.md)** — native Pico SDK C++ for RP2350; 9600/19200 build targets, dual hardware UARTs, 4 KiB RX ring and 16 KiB playback FIFO. Source and 17 host tests available; [UF2 build workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions) (target status reported by Actions).
+- **[GMIDI Pico 2 v1.2 firmware and build guide](player/gmidi/firmware/GMIDI_PICO2/README.md)** — native Pico SDK C++ for RP2350; 9600/19200 build targets, dual hardware UARTs, 4 KiB RX ring and 16 KiB playback FIFO. Source and desktop tests available; [UF2 build workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions) (target status reported by Actions).
 - [Original Nano v0.5 firmware (legacy)](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino) — unchanged; classic ATmega328P and NeoSWSerial.
 - [Z80 source](player/gmidi/GMIDI.ASM), [assembler](player/gmidi/build.py), [software regression](player/gmidi/test_gmidi.js).
 
@@ -35,16 +39,11 @@ Use Model III with 48 KB, LDOS 5.3.1 and FreHD. Import CMD in binary as GMIDI/CM
 
 TRS-80 TXD → 3.3 V MAX3232 → Pico GP1/UART0 RX; GP4/UART1 TX → 5 V 74AHCT125 → DIN MIDI OUT. Do not reuse the Nano's direct 5 V GPIO output circuit on Pico. See [wiring and SDK build instructions](player/gmidi/firmware/GMIDI_PICO2/README.md) and [Pico 2 BOM](hardware/pico2-bom.csv).
 
-### Breadboard layout illustration
+### Bidirectional breadboard layout
 
-> **Illustrative only — not a validated wiring diagram.** The generated image contains incorrect physical pin positions and some incorrect 74AHCT125 pin labels. Do not wire the circuit from the picture. Follow the [pin-by-pin wiring table](player/gmidi/firmware/GMIDI_PICO2/README.md#hardware) and the component datasheets instead. In particular, Pico GP1 is physical pin 2, GP4 is pin 6, 3V3 OUT is pin 36 and VBUS is pin 40. On the 74AHCT125, output 1Y is pin 3; unused /OE pins are 4, 10 and 13, unused inputs are 5, 9 and 12, and unused outputs are 6, 8 and 11. Verify MAX3232 R1OUT and DIN socket pin numbering before applying power.
+![Bidirectional Pico 2 breadboard](hardware/pico2-bidirectional-breadboard.svg)
 
-<details>
-<summary>Show conceptual breadboard illustration (image upload pending)</summary>
-
-![Conceptual Pico 2 MIDI OUT breadboard illustration — not a wiring reference](hardware/trs_80_to_midi_interface_wiring_guide.png)
-
-</details>
+[Pin-by-pin placement and wiring](hardware/pico2-bidirectional.md): GP3 software RTS → DB25 CTS, GP0 UART0 TX → DB25 RXD. Optional GP2 host RTS reserved. Separate 3.3V and 5V rails, common ground and GP3 10k pull-up. Original MIDI output circuit retained. Prototype not electrically tested.
 
 ## Legacy hardware — original Nano
 
@@ -72,7 +71,7 @@ The playback screen shows file, original format, track count, selected initialis
 
 ## File handling and limitations
 
-Format 0 streams directly. Format 1 merges up to 16 tracks: ENTER/A automatic RAM first (S confirmation if fallback needed), R RAM only, S SD creates /GMIDOUT.MID (never overwrites). Back up SD before conversion, remove incomplete output after interrupted conversion. RAM depends on LDOS HIGH$ and stack; SD conversion limited to 65535 input/output bytes. PPQN only, max individual delta/length 65535. No Format 2, SMPTE division, MIDI 2.0 UMP, arbitrary or split SysEx. Channel events and bank selections preserved; validated complete GM1/GM2 On/Off, broadcast master volume/fine tuning and restricted checksum-valid GS DT1 pass through. Other SysEx skipped. No guarantee that every standard MIDI file is playable, especially dense files or device-specific patches. Clock frames max 127 bytes. Serial 9600 8N1 ceiling is 960 bytes/s before protocol overhead. No ACK or flow control.
+Format 0 streams directly. Format 1 merges up to 16 tracks: ENTER/A automatic RAM first (S confirmation if fallback needed), R RAM only, S SD creates /GMIDOUT.MID (never overwrites). Back up SD before conversion, remove incomplete output after interrupted conversion. RAM depends on LDOS HIGH$ and stack; SD conversion limited to 65535 input/output bytes. PPQN only, max individual delta/length 65535. No Format 2, SMPTE division, MIDI 2.0 UMP, arbitrary or split SysEx. Channel events and bank selections preserved; validated complete GM1/GM2 On/Off, broadcast master volume/fine tuning and restricted checksum-valid GS DT1 pass through. Other SysEx skipped. No guarantee that every standard MIDI file is playable, especially dense files or device-specific patches. Clock frames max 127 bytes. Serial 9600 8N1 ceiling is 960 bytes/s before protocol overhead. This limitation applies to legacy GMIDI; PICOMIDI adds CTS and PICOFILE adds ACK/CRC.
 
 ## Standard demo files
 
@@ -91,7 +90,7 @@ Both bridges support FE; the original Nano v0.5 uses FE to purge pending data, s
 
 ## Build and test
 
-Pico 2: see the [native firmware build guide](player/gmidi/firmware/GMIDI_PICO2/README.md) using the [official Pico SDK](https://github.com/raspberrypi/pico-sdk). 17 desktop engine tests passed for v1.1. PICOMIDI passed 30 Z80/FreHD mock checks, including byte-identical expanded wire and tick totals versus GMIDI v0.9. Target compile status is reported by Actions; physical validation remains pending. GMIDI.CMD and the original Nano source are unchanged.
+Pico 2: see the [native firmware build guide](player/gmidi/firmware/GMIDI_PICO2/README.md) using the [official Pico SDK](https://github.com/raspberrypi/pico-sdk). Prior burst tests passed; native PICOFILE passed 13 Z80 uploader checks. Updated workflow builds all four firmware profiles and runs regression tests. Target compile status is reported by Actions; physical validation remains pending. GMIDI.CMD and the original Nano source are unchanged.
 
 
 From player/gmidi: `python build.py`, then `node test_gmidi.js`. 87 restricted software checks passed: 72 combinations of playback path, initialisation and transport including EOF return, four CLEAR/restart modes, UART failure, frozen guard, default file-controlled startup, four consecutive-song directory tests, explicit BREAK, ENTER repeat, ENTER automatic RAM conversion and changed-only dashboard assertions. Twelve further full-demo comparisons across modes 2, 6 and 8 matched v0.8 serial output and tick positions exactly. Previous CMD reproduced byte-for-byte; new load records round-tripped. Prior hardware reports of no audio and CLEAR failure are not yet confirmed fixed on physical hardware. Nano v0.5 firmware is unchanged; no AVR rebuild or new physical test was performed. No cycle-accurate timing or actual SD writes tested.

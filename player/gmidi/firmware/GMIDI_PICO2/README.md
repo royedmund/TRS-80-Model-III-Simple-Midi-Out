@@ -1,6 +1,6 @@
-# GMIDI Pico 2 v1.1 — primary RS-232 MIDI OUT bridge (experimental)
+# GMIDI Pico 2 v1.2 — primary RS-232 MIDI OUT bridge (experimental)
 
-Native C++17 / Raspberry Pi Pico SDK 2.x firmware for the RP2350 Pico 2 (non-W). Supports the unchanged GMIDI v0.9 Z80 executable and the new [PICOMIDI v1.0 burst player](../../PICOMIDI.md) over the existing RS-232 interface. The [original Nano v0.5 firmware](../GMIDI_NANO/GMIDI_NANO.ino) remains unchanged and available for legacy builds. This is not the separate parallel-port project.
+Native C++17 / Raspberry Pi Pico SDK 2.x firmware for the RP2350 Pico 2 (non-W). Supports the unchanged GMIDI v0.9 Z80 executable and the new [PICOMIDI v1.1 burst player](../../PICOMIDI.md) over the existing RS-232 interface. The [original Nano v0.5 firmware](../GMIDI_NANO/GMIDI_NANO.ino) remains unchanged and available for legacy builds. This is not the separate parallel-port project.
 
 ## Design
 
@@ -10,6 +10,10 @@ Native C++17 / Raspberry Pi Pico SDK 2.x firmware for the RP2350 Pico 2 (non-W).
 - No Arduino runtime, NeoSWSerial, software UART, per-note bitmap, dynamic allocation or second-core synchronization. Native hardware adapter is new; transport engine derives from Nano v0.5, preserving raw/legacy/framed modes. One core owns the parser/scheduler, RX interrupt handles ingress.
 - Default framed lead 80 ms, legacy lead 160 ms. Pico burst starts with F6 59h/5Eh and accepts F4 + count (1–8) to expand silent groups. Burst uses a higher queue high-water threshold (12) and avoids the legacy low-water +200 µs slew. Standard modes retain prior thresholds. Configurable 40–160 ms framed lead. Queue capacity is headroom, not a target latency. Two-second stalled-stream timeout. USB/UART stdio disabled.
 - FE clears queued data, closes partial SysEx, stops generated clock and transmits CC64/120/123 on all channels, waits 100 ms after UART drain, discards stale input. No hardware reboot or automatic GM remapping. FC/normal buffered EOF use bounded CC120/64/66/67/123 cleanup on all channels; may cut synth tails. F/G/H startup selection remains on GMIDI.
+
+## Native-file option
+
+[PICOFILE v2.0](../../PICOFILE.md) uses separate native.cpp targets, CRC and bidirectional transfer. Burst firmware uses GP3 software RTS with hysteresis over RX occupancy, queued bytes and timing groups. See [bidirectional breadboard wiring](../../../../hardware/pico2-bidirectional.md).
 
 ## Hardware
 
@@ -41,7 +45,7 @@ cmake -S . -B build -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
-In Windows PowerShell use `$env:PICO_SDK_PATH = "C:\path\to\pico-sdk"` instead of export. Build outputs expected: build/gmidi_pico2_9600.uf2 and build/gmidi_pico2_19200.uf2. These are targets, not currently prebuilt files. Hold BOOTSEL when connecting USB; copy matching UF2 to mounted drive. Start with 9600 (GMIDI modes 2–7); 19200 only with modes 8/9. No autobaud. For experimental 40 ms framed lead add -DCLOCK_LEAD_US=40000; first use default 80000.
+In Windows PowerShell use `$env:PICO_SDK_PATH = "C:\path\to\pico-sdk"` instead of export. Build outputs expected: build/gmidi_pico2_9600.uf2 and build/gmidi_pico2_19200.uf2. Additional targets: picomidi_native_9600.uf2 and picomidi_native_19200.uf2. See Actions for compilation status. Hold BOOTSEL when connecting USB; copy matching UF2 to mounted drive. Start with 9600 (GMIDI modes 2–7); 19200 only with modes 8/9. No autobaud. For experimental 40 ms framed lead add -DCLOCK_LEAD_US=40000; first use default 80000.
 
 ## Validation
 

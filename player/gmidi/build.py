@@ -4,7 +4,7 @@ from pathlib import Path
 import re,csv,struct,sys
 root=Path(__file__).resolve().parent
 name=sys.argv[1].upper() if len(sys.argv)>1 else 'GMIDI'
-assert name in ('GMIDI','PICOMIDI')
+assert name in ('GMIDI','PICOMIDI','PICOFILE')
 lines=(root/(name+'.ASM')).read_text(encoding='utf-8').splitlines()
 symbols={}; origin=0x6000
 r8={r:i for i,r in enumerate(['b','c','d','e','h','l','(hl)','a'])}
@@ -80,9 +80,10 @@ def assemble(passno):
    elif op=='dw':b=sum([w(val(x)) for x in args.split(',')],[])
    elif op=='db':
     b=[]
-    for x in next(csv.reader([args],skipinitialspace=True)):
-     try:b.append(int(x,0)&255)
-     except ValueError:b.extend(x.encode('ascii'))
+    for x in re.findall(r'"[^"]*"|[^,]+',args):
+     x=x.lstrip()
+     if x.startswith('"'):b.extend(x[1:-1].encode('ascii'))
+     else:b.append(val(x)&255)
    else:b=ins(op,args)
   except Exception as e:raise ValueError(f'line {ln}: {s}: {e}') from e
   out.extend(b);pc+=len(b)

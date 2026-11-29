@@ -4,6 +4,7 @@
 #include "hardware/uart.h"
 #include "hardware/irq.h"
 #include "hardware/sync.h"
+#include "flow.hpp"
 #ifndef HOST_BAUD
 #define HOST_BAUD 9600UL
 #endif
@@ -48,7 +49,18 @@ static void midiWrite(uint8_t b){uart_putc_raw(uart1,char(b));}
 static void midiFlush(){uart_tx_wait_blocking(uart1);}
 static void bridgeDelay(unsigned ms){sleep_ms(ms);}
 #include "engine.hpp"
+static FlowGate flow;
+static void updateFlow(bool resetting=false){
+ uint32_t irq=save_and_disable_interrupts();
+ unsigned pending=(rxHead-rxTail)&RX_MASK;
+ // Fault recovery must allow FE/FC through; queue cleared by fail().
+ bool paused=flow.update(pending,count,groups,resetting);
+ gpio_put(3,paused); // GP3 HIGH -> negative RS232 CTS (not ready)
+ restore_interrupts(irq);
+}
 int main(){
+ // GP3 software RTS; external 10k pull-up holds not-ready at boot.
+ gpio_init(3);gpio_put(3,1);gpio_set_dir(3,GPIO_OUT);
  gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  gpio_put(PICO_DEFAULT_LED_PIN,0);
  uart_init(uart1,31250);uart_set_format(uart1,8,1,UART_PARITY_NONE);
@@ -61,19 +73,25 @@ int main(){
  irq_set_exclusive_handler(UART0_IRQ,rxIRQ);
  irq_set_enabled(UART0_IRQ,true);
  uart_set_irq_enables(uart0,true,false);
+ updateFlow();
  uint8_t old=255;
  while(true){
   if(rxOverflow())fail();
+  updateFlow();
   for(unsigned i=0;i<64;++i){
    int b=rxRead();if(b<0)break;
    receive(uint8_t(b),time_us_32());
-   if(resetRequested){resetTransport();break;}
-   if((i&7)==7)service(time_us_32());
+   if(resetRequested){updateFlow(true);resetTransport();updateFlow();break;}
+   if((i&7)==7){service(time_us_32());updateFlow();}
   }
   if(rxOverflow())fail();
   uint32_t now=time_us_32();
+  // Intentional pauses must not be interpreted as a lost host. Once
+  // RTS resumes, give a full two seconds to receive the next byte.
+  if(flow.paused)lastInput=now;
   if((state==STREAM||startPending)&&due(now,lastInput+2000000UL))fail();
   service(now);
+  updateFlow();
   uint8_t level=state==FAULT?1:((state==STREAM||state==DRAIN)?((now>>18)&1):0);
   if(level!=old){gpio_put(PICO_DEFAULT_LED_PIN,level);old=level;}
   tight_loop_contents();

@@ -1,6 +1,6 @@
-# PICOMIDI v1.0 — Pico 2 burst player (experimental)
+# PICOMIDI v1.1 — Pico 2 burst player (experimental)
 
-Native Z80 LDOS player for TRS-80 Model III / FreHD, using Pico bridge v1.1. [Download PICOMIDI.CMD](PICOMIDI.CMD) (10,438 bytes, 6000h–881Dh, entry 6000h, RAM arena 881Eh). Import as PICOMIDI/CMD, run PICOMIDI. Existing [GMIDI.CMD v0.9](GMIDI.CMD) and Nano v0.5 are retained byte-for-byte.
+Native Z80 LDOS player for TRS-80 Model III / FreHD, using Pico bridge v1.2. [Download PICOMIDI.CMD](PICOMIDI.CMD) (10,750 bytes, 6000h–8951h, entry 6000h, RAM arena 8952h). Import as PICOMIDI/CMD, run PICOMIDI. Existing [GMIDI.CMD v0.9](GMIDI.CMD) and Nano v0.5 are retained byte-for-byte.
 
 ## Operation
 
@@ -13,7 +13,7 @@ ENTER uses mode 6 initially; other settings are remembered during the session. F
 | 8 | 19200 | 25 Hz |
 | 9 | 19200 | 30 Hz |
 
-Match the actual LDOS clock and the Pico UF2 baud profile. Only use PICOMIDI with Pico firmware v1.1+; original Nano or Pico v1.0 does not recognise its start rate. There is no automatic bridge detection or acknowledgment. Use the standard GMIDI v0.9 for Nano or ordinary modes.
+Match the actual LDOS clock and the Pico UF2 baud profile. Only use PICOMIDI with Pico burst firmware v1.2 with CTS wired; original Nano or Pico v1.0 does not recognise its start rate. CTS checked per byte (P toggles polarity), bounded wait. No automatic bridge detection or acknowledgment in burst mode; see [PICOFILE](PICOFILE.md) for ACK/native files. Use the standard GMIDI v0.9 for Nano or ordinary modes.
 
 ## Pico-specific transport
 
