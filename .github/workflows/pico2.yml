@@ -69,16 +69,27 @@ jobs:
               b = p.read_bytes()
               assert b and len(b) % 512 == 0
               blocks = set()
+              declared = None
+              absolute = 0
               for i in range(0, len(b), 512):
                   m0,m1,flags,addr,size,num,total,family = struct.unpack_from('<8I',b,i)
                   assert (m0,m1) == (0x0A324655,0x9E5D5157)
                   assert struct.unpack_from('<I',b,i+508)[0] == 0x0AB16F30
-                  assert size <= 476 and total == len(b)//512
-                  assert flags & 0x2000 and family == 0xe48bff59, hex(family)
+                  assert 0 < size <= 476 and flags & 0x2000
+                  # picotool may prepend the official RP2350-E10 workaround
+                  # absolute-family block; its numbering is separate.
+                  if family == 0xe48bff57:
+                      assert i == 0 and num == 0 and total == 2
+                      absolute += 1
+                      continue
+                  assert family == 0xe48bff59, hex(family)
+                  if declared is None: declared = total
+                  assert total == declared and num not in blocks
                   blocks.add(num)
-              assert blocks == set(range(len(b)//512))
-              print(p.name,len(b),'bytes; RP2350 Arm Secure family verified')
-          assert files[0].read_bytes() != files[1].read_bytes()
+              assert declared and blocks == set(range(declared))
+              assert len(b)//512 == declared + absolute
+              print(p.name,len(b),'bytes; RP2350 Arm Secure blocks verified; E10 prefix:',absolute)
+          assert len({p.read_bytes() for p in files}) == 4
           PY
           cp ../../PICOMIDI.CMD ../../PICOFILE.CMD dist/
           cd dist && sha256sum *.uf2 *.CMD > SHA256SUMS.txt
