@@ -39,6 +39,8 @@ Do not mix native-file and burst protocols. Match the host and firmware baud rat
 
 ## Arduino Nano with hardware flow control
 
+![Arduino Nano RS-232 CTS wiring](hardware/nano-rs232-cts.svg)
+
 [New NANOMIDI player, D4 RTS wiring, Arduino IDE/CLI build and tests](player/gmidi/NANOMIDI.md). The classic ATmega328P uses D10 host RX, D1 MIDI TX, D4 software RTS to MAX3232 and a 10k pull-up. Use a 5 V-compatible MAX3232 module on the Nano's USB-derived 5 V rail. No bidirectional data or native-file processing. 31 Z80 mock cases passed; [Nano build workflow](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/nano.yml) compiles both baud profiles. Physical hardware untested.
 
 ## Getting started with PICOFILE
