@@ -57,7 +57,7 @@ struct Smf {
 // Exact rational tick -> microseconds with carried remainder. Split
 // multiplication to keep arbitrary legal VLQs within uint64_t.
 struct SmfTime {
- uint64_t tick=0,us=0,rem=0;uint32_t tempo=500000;uint16_t ppqn=96;
+ uint64_t tick=0,us=0,rem=0;uint32_t tempo=500000;uint32_t ppqn=96;
  bool advance(uint64_t t){
   if(t<tick)return false;
   uint64_t d=t-tick,whole=d/ppqn,part=d%ppqn;

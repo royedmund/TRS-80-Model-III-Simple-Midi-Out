@@ -21,11 +21,11 @@ struct Upload {
    case Size:crc=crc16(crc,b);size|=uint32_t(b)<<(8*hdr++);if(hdr==4)phase=SizeHi;return 0;
    case SizeHi:received=uint16_t(b)<<8;phase=SizeLo;return 0;
    case SizeLo:if((received|b)!=crc){reset();return 0x16;}if(size<14||size>FileCap){reset();return 0x17;}phase=Block;return 6;
-   case Block:if(b==0x18){reset();return 0x12;}if(b!=0x42){reset();return 0x15;}left=(size-used>128)?128:unsigned(size-used);crc=0xffff;phase=Data;return 0;
+   case Block:if(b==0x55)return uint8_t(0x80+used*100/FileCap);if(b==0x18){reset();return 0x12;}if(b!=0x42){reset();return 0x15;}left=(size-used>128)?128:unsigned(size-used);crc=0xffff;phase=Data;return 0;
    case Data:file[used++]=b;crc=crc16(crc,b);if(!--left)phase=CrcHi;return 0;
    case CrcHi:received=uint16_t(b)<<8;phase=CrcLo;return 0;
    case CrcLo:if((received|b)!=crc){reset();return 0x16;}phase=used==size?Ready:Block;return 6;
-   case Ready:if(b==0x18){reset();return 0x12;}return 0x15; // main handles PLAY
+   case Ready:if(b==0x55)return uint8_t(0x80+used*100/FileCap);if(b==0x18){reset();return 0x12;}return 0x15; // main handles PLAY
   }return 0;
  }
 };

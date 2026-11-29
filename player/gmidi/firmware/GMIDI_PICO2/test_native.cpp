@@ -20,9 +20,10 @@ int main(){
  assert(r==0);assert((times==std::vector<uint64_t>{0,250000,500000,500000}));assert((notes==std::vector<int>{60,64,60,64}));
  assert(!s.validate(file,u.size-1));
  file[9]=2;assert(!s.validate(file,u.size));file[9]=1;
- assert(u.byte(0x18)==0x12&&u.phase==Upload::Idle);
+ assert(u.byte(0x55)==0x80+f.size()*100/FileCap);assert(u.byte(0x18)==0x12&&u.phase==Upload::Idle);
  assert(u.byte(0xa5)==6);for(int i=0;i<4;++i)u.byte(0);u.byte(0);assert(u.byte(0)==0x16);
  SmfTime z;z.ppqn=96;for(unsigned i=1;i<=96;++i)assert(z.advance(i));assert(z.us==500000&&z.rem==0);
  z.tempo=1000000;assert(z.advance(192)&&z.us==1500000);
+ SmfTime clk;clk.ppqn=96*24;for(unsigned i=0;i<=24;++i)assert(clk.advance(i*96));assert(clk.us==500000);
  std::cout<<"PASS native SMF parser, merge, timing, upload, CRC and rejection\n";
 }

@@ -16,7 +16,8 @@ static SmfTime songTime;
 static Smf::Event ev;
 static uint64_t startAt=0,lastRx=0;
 static uint8_t status=0x11;
-static bool playing=false,have=false;
+static bool playing=false,have=false,clockStarted=false;
+static uint64_t nextPulse=0;
 static unsigned txPos=0;
 static constexpr unsigned RxCap=4096;
 static volatile uint8_t rx[RxCap];
@@ -43,7 +44,7 @@ static void silence(){
  for(unsigned ch=0;ch<16;++ch)for(uint8_t c:{uint8_t(120),uint8_t(64),uint8_t(66),uint8_t(67),uint8_t(123)}){
   uart_putc_raw(uart1,char(0xb0|ch));uart_putc_raw(uart1,char(c));uart_putc_raw(uart1,0);}
 }
-static void stopSong(uint8_t s){playing=false;upload.reset();silence();have=false;status=s;}
+static void stopSong(uint8_t s){playing=false;upload.reset();if(clockStarted){uart_putc_raw(uart1,char(0xfc));clockStarted=false;}silence();have=false;status=s;}
 static bool allowed(const Smf::Event&e){
  // Only complete universal GM1/GM2/Off and master volume/fine tuning.
  if(e.status!=0xf0||e.len<2||e.body[e.len-1]!=0xf7)return false;
@@ -57,14 +58,27 @@ static void playback(){
  if(!playing)return;
  // bounded parser work per loop; no deep TX FIFO, poll host between bytes.
  if(!have){int r=smf.next(ev);if(r<=0){stopSong(r==0?0x11:0x15);return;}
-  if(!songTime.advance(ev.tick)){stopSong(0x15);return;}have=true;txPos=0;}
- uint64_t now=time_us_64();if(now<startAt||now-startAt<songTime.us)return;
+  have=true;txPos=0;}
+ uint64_t now=time_us_64();
+ if(!clockStarted){if(now+2000<startAt||!uart_is_writable(uart1))return;uart_putc_raw(uart1,char(0xfa));clockStarted=true;return;}
+ // Only insert realtime clock between complete MIDI messages; native DIN
+ // serialization still limits dense passages. Fractional PPQN supported.
+ if(!txPos&&nextPulse<=ev.tick*24){
+  if(!songTime.advance(nextPulse)){stopSong(0x15);return;}
+  if(now<startAt||now-startAt<songTime.us||!uart_is_writable(uart1))return;
+  uart_putc_raw(uart1,char(0xf8));nextPulse+=smf.ppqn;return;
+ }
+ if(!songTime.advance(ev.tick*24)){stopSong(0x15);return;}
+ if(now<startAt||now-startAt<songTime.us)return;
  if(ev.status==0xff){if(ev.meta==0x51)songTime.tempo=Smf::be(ev.body,3);have=false;return;}
  if(ev.status>=0xf0&&!allowed(ev)){have=false;return;}
  if(!uart_is_writable(uart1))return;
  uint8_t b=txPos==0?ev.status:ev.status<0xf0?(txPos==1?ev.a:ev.b):ev.body[txPos-1];
  uart_putc_raw(uart1,char(b));++txPos;
- if(txPos==1+(ev.status<0xf0?ev.n:ev.len))have=false;
+ if(txPos==1+(ev.status<0xf0?ev.n:ev.len)){
+  if(ev.status==0xf0&&ev.len==5&&ev.body[0]==0x7e&&ev.body[2]==9)startAt+=50000;
+  have=false;
+ }
 }
 int main(){
  gpio_init(3);gpio_put(3,1);gpio_set_dir(3,GPIO_OUT);
@@ -83,7 +97,7 @@ int main(){
    if(playing){if(b==0x18){stopSong(0x12);reply(status);}else if(b==0x3f)reply(status);}
    else if(upload.phase==Upload::Ready&&b==0x50){
     gpio_put(3,1);
-    if(smf.validate(file,upload.size)){songTime={};songTime.ppqn=smf.ppqn;have=false;startAt=time_us_64()+10000;playing=true;status=0x10;}
+    if(smf.validate(file,upload.size)){songTime={};songTime.ppqn=uint32_t(smf.ppqn)*24;have=false;nextPulse=0;clockStarted=false;startAt=time_us_64()+10000;playing=true;status=0x10;}
     else{upload.reset();status=0x15;}gpio_put(3,0);reply(status);
    }else if(upload.phase==Upload::Idle&&b==0x3f)reply(status);
    else{uint8_t r=upload.byte(uint8_t(b));if(r)reply(r);}

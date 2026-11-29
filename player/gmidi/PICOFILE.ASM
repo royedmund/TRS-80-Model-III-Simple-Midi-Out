@@ -83,6 +83,8 @@ ld hl,(m_filesize)
 ld (left),hl
 ld hl,(m_filesize+2)
 ld (left+2),hl
+xor a
+ld (blocks_done),a
 block:
 call checkbreak
 ld hl,(left+2)
@@ -113,6 +115,14 @@ call send_crc
 djnz block_loop
 call crc_send
 call ack
+ld a,(blocks_done)
+inc a
+ld (blocks_done),a
+and 15
+jp nz,block_account
+ld a,46
+call 0x0033
+block_account:
 ld a,(block_len)
 ld e,a
 ld d,0
@@ -126,6 +136,45 @@ sbc hl,de
 ld (left+2),hl
 jp block
 uploaded:
+ld a,0x55
+call send
+call recv
+sub 128
+jp c,protocol_error
+cp 101
+jp nc,protocol_error
+ld (buffer_pct),a
+ld hl,buffer_msg
+call print
+ld a,(buffer_pct)
+ld b,48
+pct_hundreds:
+cp 100
+jp c,pct_tens_init
+sub 100
+inc b
+pct_tens_init:
+push af
+ld a,b
+call 0x0033
+pop af
+ld b,48
+pct_tens:
+cp 10
+jp c,pct_emit
+sub 10
+inc b
+jp pct_tens
+pct_emit:
+push af
+ld a,b
+call 0x0033
+pop af
+ld b,48
+add a,b
+call 0x0033
+ld a,37
+call 0x0033
 ld hl,validated_msg
 call print
 ld a,0x50
@@ -361,7 +410,7 @@ upload_msg: db 13,"UPLOADING ORIGINAL MIDI FILE...",13,0
 validated_msg: db 13,"UPLOAD COMPLETE - VALIDATING ON PICO",13,0
 playing_msg: db 13,"PLAYING ON PICO - CLEAR LIST  BREAK EXIT",13,0
 done_msg: db 13,"END OF MIDI FILE",13,0
-stop_msg: db 13,"STOPPED",13,0
+stop_msg: db 13,"STOPPED - IF UPLOADING, WAIT 4S BEFORE RETRY",13,0
 link_msg: db 13,"SERIAL TIMEOUT OR RX ERROR - WAIT 4S BEFORE RETRY",13,0
 protocol_msg: db 13,"PICO REJECTED FILE OR CRC - WAIT 4S BEFORE RETRY",13,0
 big_msg: db 13,"FILE EXCEEDS 256 KIB NATIVE LIMIT",13,0
@@ -371,6 +420,9 @@ return_flag: db 0
 opened: db 0
 cts_invert: db 0
 crc: dw 0
+buffer_msg: db 13,"PICO FILE BUFFER USED: ",0
+buffer_pct: db 0
+blocks_done: db 0
 block_len: db 0
 left: dw 0,0
 m_filesize: dw 0,0
