@@ -54,3 +54,7 @@ Native Format 1 playback, longer individual VLQs, finer timing, bandwidth profil
 ## References and credits
 
 Roland SC-55 Owner's Manual (1991), printed pp. 18–24, 40–41, 66–71 and 72–84. Inherited FreHD browser derives from George Phillips's TRSvid/GIF-CMD and Frederic Vecoven's FreHD protocol. MIT license included.
+
+## General MIDI preservation
+
+SC55PLAY preserves the original channel voice message stream without instrument or percussion remapping. All 128 programs on all 16 channels, both bank-select bytes, controllers, notes, pressure and pitch bend passed eight additional assembled-CMD mock tests in all four modes with and without explicit GM System On. See [GMMIDI](../gmmidi/README.md) for the dedicated executable and limitations. No SC55PLAY executable change required.

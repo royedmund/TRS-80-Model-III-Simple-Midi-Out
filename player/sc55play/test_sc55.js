@@ -74,7 +74,72 @@ if(sym.wait_clear_release!==undefined){
  assert(q.closed===1&&q.output.at(-1)===252&&q.paths.length===1,"latched BREAK during close");
  clearResults.push("PASS latched BREAK during CLEAR cleanup exits");
 }
-return {results,wires,clearResults};
+
+// Independent GM contract: expected messages come from the fixture author,
+// not the player's reference parser. Compare decoded output (running status
+// compression is allowed) before the separately checked EOF cleanup.
+function gmFixture(reset){
+ let track=[],expected=[];
+ function event(delta,bytes,wire=bytes){assert(delta<128,"fixture delta");track.push(delta,...bytes);expected.push(...wire)}
+ if(reset)event(0,[240,5,126,127,9,1,247],[240,126,127,9,1,247]);
+ for(let ch=0;ch<16;ch++){
+  let cc=176+ch,pc=192+ch,n=144+ch;
+  // GM capital bank, LSB, expressive controls, RPN, and GS effect sends.
+  for(let [k,v] of [[0,0],[32,0],[7,100],[10,ch*8],[11,89],[1,42],[64,127],[101,0],[100,0],[6,2],[38,0],[91,36],[93,19]])event(0,[cc,k,v]);
+  for(let program=0;program<128;program++){
+   event(1,[pc,program]);
+   // A running-status Program Change must not be swallowed or remapped.
+   event(0,[(program+1)&127],[pc,(program+1)&127]);
+   event(0,[pc,program]);
+  }
+  // Include channel 10's percussion pitches, high/low pitches and velocity.
+  let pitch=ch===9?38:36+ch;
+  event(12,[n,pitch,103]);
+  event(0,[pitch+1,81],[n,pitch+1,81]);
+  event(1,[160+ch,pitch,45]);
+  event(1,[208+ch,31]);
+  event(1,[224+ch,21,80]);
+  event(12,[128+ch,pitch,23]);
+  event(0,[n,pitch+1,0]);
+  event(0,[cc,64,0]);
+  // Nonzero GS-style variation bank must also pass through unchanged.
+  event(1,[cc,0,8]);event(0,[cc,32,1]);event(0,[pc,63]);
+ }
+ track.push(0,255,47,0);
+ let len=track.length;
+ return {mid:[77,84,104,100,0,0,0,6,0,0,0,1,0,96,77,84,114,107,len>>>24,len>>>16&255,len>>>8&255,len&255,...track],expected};
+}
+function expandMusic(bytes){
+ let out=[],run=0,i=0;
+ while(i<bytes.length){
+  let b=bytes[i++];
+  if(b===240){out.push(b);run=0;let end=false;while(i<bytes.length){let v=bytes[i++];out.push(v);if(v===247){end=true;break}assert(v<128,"bad SysEx payload")}assert(end,"unterminated SysEx");continue}
+  if(b&128){assert(b>=128&&b<240,"unexpected system/transport byte");run=b;b=bytes[i++]}else assert(run,"missing running status");
+  assert(b<128,"bad data1");out.push(run,b);
+  if((run&224)!==192){let d=bytes[i++];assert(d<128,"bad data2");out.push(d)}
+ }
+ return out;
+}
+let gmResults=[];
+for(let reset of [false,true]){
+ let f=gmFixture(reset);
+ for(let mode of ["2","3","4","5"]){
+  let q=cpu(f.mid,mode);
+  assert(q.consoleText.includes("End of MIDI file.")&&q.closed===1&&!q.opened&&q.port===0x20,"GM EOF/close");
+  let music;
+  if(mode==="2"||mode==="3"){
+   assert(eq(q.output.slice(-3),[191,120,0]),"GM raw cleanup");
+   music=q.output.slice(0,-240);
+  }else{
+   assert(q.output[0]===(mode==="4"?253:249)&&q.output.at(-1)===250,"GM buffered start/end");
+   music=q.output.slice(1,-1).filter(x=>x!==248);
+  }
+  assert(eq(expandMusic(music),f.expected),"GM semantic stream altered mode "+mode+" reset "+reset);
+  gmResults.push("PASS GM "+(reset?"explicit GM On":"no reset injected")+" mode "+mode+": all 128 programs x 16 channels, bank MSB/LSB, controllers, notes, drums, pressure, pitch bend and running status unchanged");
+ }
+}
+
+return {results,wires,clearResults,gmResults};
 }
 const dir=__dirname,cmd=Array.from(fs.readFileSync(path.join(dir,'SC55PLAY.CMD'))),sym=Object.fromEntries(fs.readFileSync(path.join(dir,'SC55PLAY.MAP'),'utf8').trim().split('\n').map(l=>{const [v,k]=l.split(' ');return [k,parseInt(v,16)]}));
-const demos=['SC55DEMO','VELVET'].map(n=>[n,Array.from(fs.readFileSync(path.join(dir,n+'.MID')))]);const q=verify(cmd,sym,demos);for(const r of q.results)console.log(JSON.stringify(r));for(const [name,wire] of Object.entries(q.wires))fs.writeFileSync(path.join(dir,name+'.wire'),Buffer.from(wire));console.log('PASS buffered BREAK and file closure');for(const s of q.clearResults)console.log(s);
+const demos=['SC55DEMO','VELVET'].map(n=>[n,Array.from(fs.readFileSync(path.join(dir,n+'.MID')))]);const q=verify(cmd,sym,demos);for(const r of q.results)console.log(JSON.stringify(r));for(const [name,wire] of Object.entries(q.wires))fs.writeFileSync(path.join(dir,name+'.wire'),Buffer.from(wire));console.log('PASS buffered BREAK and file closure');for(const s of q.clearResults)console.log(s);for(const s of q.gmResults)console.log(s);

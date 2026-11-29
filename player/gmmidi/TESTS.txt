@@ -1,0 +1,5 @@
+GMMIDI v0.1: actual renamed 5588-byte CMD executed in existing restricted Z80/FreHD mock.
+PASS eight GM semantic-stream checks: all 128 programs on all 16 channels, original banks, controls, notes, percussion, pressure, pitch bend and running status; with and without explicit GM On in raw and buffered modes at 25/30 Hz.
+PASS six full-song SC55DEMO and VELVET tests.
+PASS five CLEAR/BREAK tests (repeated CLEAR, raw to buffered, browser BREAK, simultaneous keys, latched BREAK during close).
+Physical playback and AVR timing not tested.
