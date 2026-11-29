@@ -15,7 +15,7 @@ Native C++17 / official Pico SDK 2.2.0, RP2350 Pico 2 non-W. Native file mode is
 
 ## Hardware
 
-Use the [current bidirectional breadboard layout and exact connection table](../../../../hardware/pico2-bidirectional.md) and [BOM](../../../../hardware/pico2-bom.csv). UART0 GP1 RX, GP0 TX (native replies); GP3 software RTS active low to MAX3232 T1IN; UART1 GP4 MIDI TX at 31250 baud. GP2 optional host RTS is reserved. Both firmware variants use GP3 for flow control. MAX3232 is powered at 3.3 V, AHCT125 at USB 5 V. Separate voltage rails, common signal ground, two 10k pull-ups and 100nF driver decoupling. Never connect 5 V or RS-232 signals directly to Pico GPIO.
+The [MidiMuso V1.1 alternative hardware guide](../../../../hardware/midimuso-pico2-rs232.md) uses the same native firmware and GP4 TX with mirrored MIDI outputs through a level shifter. No firmware fork or new UF2 required. For the original design, use the [bidirectional breadboard layout and exact connection table](../../../../hardware/pico2-bidirectional.md) and [BOM](../../../../hardware/pico2-bom.csv). UART0 GP1 RX, GP0 TX (native replies); GP3 software RTS active low to MAX3232 T1IN; UART1 GP4 MIDI TX at 31250 baud. GP2 optional host RTS is reserved. Both firmware variants use GP3 for flow control. MAX3232 is powered at 3.3 V, AHCT125 at USB 5 V. Separate voltage rails, common signal ground, two 10k pull-ups and 100nF driver decoupling. Never connect 5 V or RS-232 signals directly to Pico GPIO.
 
 ## Native engine
 

@@ -2,7 +2,13 @@
 
 **PICOFILE v2.1** is the primary development version. The Model III browses the FreHD SD card and uploads the original Standard MIDI File to a Raspberry Pi Pico 2, which handles track merging, tempo and MIDI playback. The original Arduino Nano and Pico burst players remain available for existing hardware.
 
-## Current hardware — Pico 2 with bidirectional RS-232
+## Hardware option A — MidiMuso picoMIDI V1.1
+
+![MidiMuso interface connection diagram](hardware/midimuso-pico2-rs232.svg)
+
+[Complete MidiMuso wiring, jumper configuration and first-test procedure](hardware/midimuso-pico2-rs232.md) · [MidiMuso BOM](hardware/midimuso-pico2-bom.csv). Uses the same native PICOFILE v2.1 firmware, RS-232/CTS pin assignments and UART1 GP4 playback. Initial configuration mirrors two MIDI OUT sockets; external 74AHCT125 level shift feeds selector commons with all shunts removed. MIDI IN and DIP switches unused. Experimental, not electrically tested.
+
+## Hardware option B — original Pico 2 bidirectional breadboard
 
 ![Pico 2 bidirectional breadboard layout](hardware/pico2-bidirectional-breadboard.svg)
 
