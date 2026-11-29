@@ -1,7 +1,7 @@
-; GMIDI v0.3 — case-insensitive menu, CLEAR GM reset — General MIDI playback, derived from SC55PLAY v0.2.1.
+; GMIDI v0.5 — hybrid playback, song/settings dashboard, CLEAR GM reset — General MIDI playback, derived from SC55PLAY v0.2.1.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Derived from the project's MIDIDRUM v0.3 and MIDISD v0.1, MIT license.
-; Format 0 streaming; Format 1 bounded RAM conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
+; Format 0 streaming; Format 1 hybrid RAM/SD conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
 ; MIDI only. No cassette OUT. Existing UART at 9600 or experimental 19200, Nano MIDI at 31250.
 ; GS DT1/GM System On validation, bounded message buffer, receiver gap.
 ; Modes 4/5: legacy fast Nano v0.3; modes 6/7: framed MIDICLOCK v0.2.
@@ -107,6 +107,7 @@ call checkbreak
 call 0x002b
 cp 1
 jp z,stop_playback
+ld (dash_mode),a
     cp 56
     jp z,fastclock25
     cp 57
@@ -714,20 +715,9 @@ ld a,(buffered)
 call send
 ld hl,frame_midi
 ld (send_midi+1),hl
-ld de,clocklabel
-ld a,(highbaud)
-or a
-jp z,buffer_label
-ld de,fastclocklabel
-jp buffer_label
-legacy_start:
-call send
-ld de,buflabel
-buffer_label:
-ld hl,0x3ec0
-ld b,32
-call vcopy
 ret
+legacy_start:
+jp send
 buffer_tick:
 ld a,(buffered)
 or a
@@ -1012,10 +1002,7 @@ screen_clear:
     ld de,dash_title
     ld b,64
     call vcopy
-    ld hl,0x3c40
-    ld de,dash_help
-    ld b,64
-    call vcopy
+    call dash_file_info
     ld hl,0x3c80
     ld de,dash_columns
     ld b,64
@@ -1028,14 +1015,7 @@ channel_labels:
     call vcopy
     dec c
     jp nz,channel_labels
-    ld hl,0x3ec0
-    ld de,rawlabel
-    ld b,32
-    call vcopy
-    ld hl,0x3f00
-    ld de,dash_stream
-    ld b,64
-    call vcopy
+    call dash_settings
     ld hl,0x3fc0
     ld (0x4020),hl
     call clear_parts
@@ -1044,6 +1024,133 @@ channel_labels:
     ld a,1
     ld (display_on),a
     ret
+; Static song/settings rows drawn once, before the playback clock starts.
+; No per-note or tick-time display cost. Preserve original selected filename
+; even when reading the generated /GMIDOUT.MID file.
+dash_file_info:
+    ld hl,0x3c40
+    ld de,dash_file
+    ld b,64
+    call vcopy
+    ; Find basename after final slash. Browser bounds full path and 8.3 name.
+    ld hl,sd_file
+    ld de,sd_file
+dash_name_scan:
+    ld a,(hl)
+    or a
+    jp z,dash_name_ready
+    inc hl
+    cp 47
+    jp nz,dash_name_scan
+    ld d,h
+    ld e,l
+    jp dash_name_scan
+dash_name_ready:
+    ld hl,0x3c46
+    ld b,12
+dash_name_copy:
+    ld a,(de)
+    or a
+    jp z,dash_name_done
+    ld (hl),a
+    inc hl
+    inc de
+    djnz dash_name_copy
+dash_name_done:
+    ld a,(m_format)
+    ld c,48
+    add a,c
+    ld (15451),a
+    ; m_tracks is bounded 1..16; display two decimal digits.
+    ld a,(m_tracks)
+    ld b,48
+    cp 10
+    jp c,dash_track_units
+    sub 10
+    inc b
+dash_track_units:
+    ld c,48
+    add a,c
+    ld (15462),a
+    ld a,b
+    ld (15461),a
+    ret
+dash_settings:
+    ld a,(dash_mode)
+    sub 50
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld de,dash_modes
+    add hl,de
+    ld d,h
+    ld e,l
+    ld hl,0x3ec0
+    ld b,64
+    call vcopy
+    ld de,dash_sources
+    ld a,(m_format)
+    or a
+    jp z,dash_source_ready
+    ld de,dash_sources+64
+    ld a,(m_disk)
+    or a
+    jp z,dash_source_ready
+    ld de,dash_sources+128
+dash_source_ready:
+    ld hl,0x3f00
+    ld b,64
+    call vcopy
+    ld hl,0x3f40
+    ld de,dash_ppqn
+    ld b,64
+    call vcopy
+    ; Five decimal PPQN digits (1..32767), bounded subtraction.
+    ld hl,0x3f46
+    ld (dash_num_dest),hl
+    ld a,5
+    ld (dash_num_count),a
+    ld bc,dash_divisors
+    ld hl,(division)
+dash_dec_digit:
+    push hl
+    ld h,b
+    ld l,c
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld b,h
+    ld c,l
+    pop hl
+    ld a,48
+dash_dec_sub:
+    or a
+    sbc hl,de
+    jp c,dash_dec_emit
+    inc a
+    jp dash_dec_sub
+dash_dec_emit:
+    add hl,de
+    push hl
+    ld hl,(dash_num_dest)
+    ld (hl),a
+    inc hl
+    ld (dash_num_dest),hl
+    pop hl
+    ld a,(dash_num_count)
+    dec a
+    ld (dash_num_count),a
+    jp nz,dash_dec_digit
+    ld hl,0x3f80
+    ld de,dash_help
+    ld b,64
+    jp vcopy
 clear_parts:
     ld hl,part_program
     ld b,32
@@ -1204,7 +1311,7 @@ finish_display:
     ld (display_on),a
     call clear_parts
     call render_parts
-    ld hl,0x3c40
+    ld hl,0x3f80
     ld de,dash_ended
     ld b,64
     call vcopy
@@ -1213,7 +1320,7 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMIDI v0.4     ",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMIDI v0.5     ",13,"CLEAR: file list  BREAK: exit",13,0
 prompt: db 13,"RAW MIDI: 2=25Hz, 3=30Hz",13,"FAST NANO: 4=25Hz, 5=30Hz (v0.3 firmware)",13,"MIDI CLOCK: 6=25Hz, 7=30Hz (9600)",13,"FAST CLOCK: 8=25Hz, 9=30Hz (19200 FIRMWARE ONLY)",13,"CLEAR: file list  BREAK: exit",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file.",13,0
@@ -1222,11 +1329,29 @@ clearmsg: db 13,"Returning to file list (GM reset if playing).",13,0
 usagemsg: db 13,"Usage: GMIDI (no filename)   ",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
-dash_title: db "TRS-80 MODEL III GMIDI V0.4 - GENERAL MIDI                      "
-dash_help: db "PLAYING MIDI - CLEAR: FILE LIST  BREAK: EXIT - 16CH TX          "
+dash_title: db "TRS-80 MODEL III GMIDI V0.5 - GENERAL MIDI                      "
+dash_file: db "FILE:              FORMAT:   TRACKS: 00                         "
+dash_mode: db 50
+dash_modes:
+db "MODE 2 RAW MIDI       RS-232 9600   25HZ  CLOCK OFF             "
+db "MODE 3 RAW MIDI       RS-232 9600   30HZ  CLOCK OFF             "
+db "MODE 4 NANO BUFFERED  RS-232 9600   25HZ  CLOCK OFF             "
+db "MODE 5 NANO BUFFERED  RS-232 9600   30HZ  CLOCK OFF             "
+db "MODE 6 FRAMED CLOCK   RS-232 9600   25HZ  CLOCK ON              "
+db "MODE 7 FRAMED CLOCK   RS-232 9600   30HZ  CLOCK ON              "
+db "MODE 8 FAST CLOCK     RS-232 19200  25HZ  CLOCK ON              "
+db "MODE 9 FAST CLOCK     RS-232 19200  30HZ  CLOCK ON              "
+dash_sources:
+db "SOURCE: FREHD SD - NATIVE FORMAT 0                              "
+db "SOURCE: RAM - CONVERTED FORMAT 1 TO 0                           "
+db "SOURCE: FREHD /GMIDOUT.MID - CONVERTED FORMAT 1 TO 0            "
+dash_ppqn: db "PPQN: 00000   MIDI OUT: 31250 BAUD   16 CHANNELS                "
+dash_help: db "PLAYING - CLEAR: FILE LIST  BREAK: EXIT                         "
 dash_ended: db "PLAYBACK ENDED - SEE STATUS BELOW                               "
 dash_columns: db "CH   PRG     BANK     PEAK      CH   PRG     BANK     PEAK      "
-dash_stream: db "FAST PLAYBACK - PROGRAM / BANK / PEAK VELOCITY                  "
+dash_divisors: dw 10000,1000,100,10,1
+dash_num_dest: dw 0
+dash_num_count: db 0
 unknown_digits: db "---"
 channel_rows:
 db "01   ---     ---      000       09   ---     ---      000       "
@@ -1256,14 +1381,10 @@ part_program: ds 16
 part_bank: ds 16
 part_peak: ds 16
 tx_status: db 0
-clocklabel: db "MIDI CLOCK ON - BUFFERED 9600    "
-fastclocklabel: db "MIDI CLOCK ON - 19200 BAUD       "
 highbaud: db 0
 frame_error: db 13,"Clock frame exceeds 127 MIDI bytes. Playback stopped.",13,0
 frame_len: db 0
 frame_data: ds 127
-buflabel: db "NANO BUFFER ON - 160MS LOOKAHEAD"
-rawlabel: db "RAW MIDI TX - NO NANO LOOKAHEAD "
 sxlen: db 0
 sxdata: ds 128
 buffered: db 0

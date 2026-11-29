@@ -7,7 +7,7 @@ function cpu(mid,mode,stopAt=-1,scenario=null){
  let m=new Uint8Array(65536),i=0;while(cmd[i]===1){let len=cmd[i+1]||256,addr=cmd[i+2]|cmd[i+3]<<8;m.set(cmd.slice(i+4,i+len+2),addr);i+=len+2}
  let pc=cmd[i+2]|cmd[i+3]<<8,sp=0xf000,r=new Uint8Array(8),z=false,c=false,keys=[49,0,mode.charCodeAt(0)],ki=0,output=[],timeline=[],consoleText="",pos=0,opened=false,port=0x20,size=0,st=0,resp=[],payload=[],status=0x58,dirDone=false,ticks=0,refreshes=0,closed=0;
  m[0x4288]=250;let high=scenario?.high??65535;m[0x4411]=high&255;m[0x4412]=high>>8;
- let baud=[],screen=[],thresholdRounds=0;let opens=[],paths=[],clearAt=0,clearHeld=0,breakInjected=false; if(scenario)keys=scenario.keys.slice();if(mid[9]===1&&!scenario)keys.splice(2,0,82);let sdFiles={},file=null,openMode=0,writes=0,seeks=0; if(scenario?.existing)sdFiles["/GMIDOUT.MID"]=scenario.existing.slice();
+ let baud=[],screen=[],dashboards=[],thresholdRounds=0;let opens=[],paths=[],clearAt=0,clearHeld=0,breakInjected=false; if(scenario)keys=scenario.keys.slice();if(mid[9]===1&&!scenario)keys.splice(2,0,82);let sdFiles={},file=null,openMode=0,writes=0,seeks=0; if(scenario?.existing)sdFiles["/GMIDOUT.MID"]=scenario.existing.slice();
  const word=a=>m[a]|m[(a+1)&65535]<<8,wr=(a,v)=>{m[a]=v;m[(a+1)&65535]=v>>8},pair=i=>i===3?sp:r[i*2]*256+r[i*2+1],setpair=(i,v)=>{v&=65535;if(i===3)sp=v;else{r[2*i]=v>>8;r[2*i+1]=v}},get=i=>i===6?m[pair(2)]:r[i],set=(i,v)=>{if(i===6)m[pair(2)]=v;else r[i]=v},f=()=>{let a=m[pc];pc=(pc+1)&65535;return a},fw=()=>f()|f()<<8,push=v=>{sp=(sp-2)&65535;wr(sp,v)},pop=()=>{let v=word(sp);sp=(sp+2)&65535;return v},cond=i=>[!z,z,!c,c,false,false,false,false][i];
  function alu(i,v){let a=r[7],x;if(i===0){x=a+v;c=x>255}else if(i===2||i===7){x=a-v;c=x<0}else if(i===4){x=a&v;c=false}else if(i===5){x=a^v;c=false}else if(i===6){x=a|v;c=false}else throw Error("alu "+i);z=(x&255)===0;if(i!==7)r[7]=x}
  function read(p){if(p===0xea)return 64;if(p===0xff)return port;if(p===0xcf)return status;if(p===0xc3)return resp.length&255;if(p===0xc2){assert(resp.length,"empty response");return resp.shift()}throw Error("read "+p)}
@@ -31,14 +31,14 @@ function cpu(mid,mode,stopAt=-1,scenario=null){
  else if(st===5){writes++;if(scenario?.diskFull&&writes===scenario.diskFull){status=0x51;return}for(const b of payload)file[pos++]=b;}
  else throw Error("payload "+st)}return}throw Error("unexpected output port "+p)}
  for(let steps=0;steps<30000000;steps++){
-  let p=pc;if(p===0x402d)return {output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds,sdFiles,writes,seeks,merged:sym.m_outbase&&word(sym.m_outbase)?Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))):[]};
+  let p=pc;if(p===0x402d)return {output,timeline,ticks,refreshes,closed,port,consoleText,opened,opens,paths,sp,baud,screen,thresholdRounds,dashboards,sdFiles,writes,seeks,merged:sym.m_outbase&&word(sym.m_outbase)?Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))):[]};
   if(p===sym.playback_prompt&&scenario?.convertOnly)return {merged:Array.from(m.slice(word(sym.m_outbase),word(sym.m_out))),sdFiles,writes,seeks,output,consoleText};
   if(p===0x002b){r[7]=keys[ki++]||0;pc=pop();continue}if(p===0x0033){consoleText+=String.fromCharCode(r[7]);pc=pop();continue}
   if(p===sym.reset_wait)m[0x4288]++;
   if(p===sym.wait_loop){m[0x4288]++;ticks++;if(ticks===stopAt)m[0x3840]=4;if(scenario&&ticks===scenario.clear[clearAt]){m[0x3840]=scenario.both?6:2;clearAt++;clearHeld=3;}}
   if(scenario&&p===sym.wait_clear_release&&clearHeld>0){if(--clearHeld===0)m[0x3840]=0;}
   if(scenario&&scenario.breakDuringClose&&p===sym.close_for_browser&&!breakInjected){m[0x429f]=1;breakInjected=true;}
-  if(p===sym.threshold_loop)thresholdRounds++;if(p===sym.render_parts){refreshes++;screen.push(Array.from(m.slice(0x3cc0,0x3ec0)));}
+  if(p===sym.start_buffer)dashboards.push(Array.from(m.slice(0x3c00,0x4000)));if(p===sym.threshold_loop)thresholdRounds++;if(p===sym.render_parts){refreshes++;screen.push(Array.from(m.slice(0x3cc0,0x3ec0)));}
   let op=f();
   if(op>=0x40&&op<=0x7f)set(op>>3&7,get(op&7));
   else if((op&0xc7)===6)set(op>>3&7,f());
@@ -259,6 +259,22 @@ let ds=cpu(large,"6",-1,{keys:[50,0,83,54],clear:[],convertOnly:true,high:sym.m_
 assert(eq(ds.sdFiles["/GMIDOUT.MID"],mr.merged)&&ds.writes>1&&ds.seeks>10,"multi block disk "+ds.writes+" "+ds.seeks);
 fmt.push("PASS multi-block SD writes and input seeks ("+ds.writes+" writes; "+ds.seeks+" seeks); matches RAM bytes");
 
+// Dashboard rows captured before playback; verify exact selected source,
+ // mode and timing, including format 0 after a previous format 1 session.
+function dashRows(q){assert(q.dashboards?.length,"dashboard missing");return Array.from({length:16},(_,i)=>String.fromCharCode(...q.dashboards.at(-1).slice(i*64,(i+1)*64)))}
+for(let mode of ["2","3","4","5","6","7","8","9"]){
+ let r=dashRows(cpu(demos[0][1],mode));
+ assert(r[1].includes("FILE: TEST.MID")&&r[1].includes("FORMAT: 0")&&r[1].includes("TRACKS: 01"),"format0 song details "+r[1]);
+ assert(r[11].trim()===["MODE 2 RAW MIDI       RS-232 9600   25HZ  CLOCK OFF","MODE 3 RAW MIDI       RS-232 9600   30HZ  CLOCK OFF","MODE 4 NANO BUFFERED  RS-232 9600   25HZ  CLOCK OFF","MODE 5 NANO BUFFERED  RS-232 9600   30HZ  CLOCK OFF","MODE 6 FRAMED CLOCK   RS-232 9600   25HZ  CLOCK ON","MODE 7 FRAMED CLOCK   RS-232 9600   30HZ  CLOCK ON","MODE 8 FAST CLOCK     RS-232 19200  25HZ  CLOCK ON","MODE 9 FAST CLOCK     RS-232 19200  30HZ  CLOCK ON"][Number(mode)-2],"mode row "+mode+" "+r[11]);
+ assert(r[12].trim()==="SOURCE: FREHD SD - NATIVE FORMAT 0","format0 source");
+ let ppqn=demos[0][1][12]*256+demos[0][1][13];
+ assert(r[13].includes("PPQN: "+String(ppqn).padStart(5,"0")),"PPQN "+r[13]);
+ assert(r[14].includes("CLEAR: FILE LIST")&&r[14].includes("BREAK: EXIT"),"help row");
+ assert(Array.from({length:8},(_,i)=>r[3+i].slice(0,2)===String(i+1).padStart(2,"0")&&r[3+i].slice(32,34)===String(i+9).padStart(2,"0")).every(Boolean),"16 channel rows");
+}
+let r=dashRows(cpu(f1,"6"));assert(r[1].includes("FORMAT: 1")&&r[1].includes("TRACKS: 03")&&r[12].trim()==="SOURCE: RAM - CONVERTED FORMAT 1 TO 0","RAM source");
+r=dashRows(disk);assert(r[1].includes("FILE: TEST.MID")&&r[1].includes("FORMAT: 1")&&r[12].trim()==="SOURCE: FREHD /GMIDOUT.MID - CONVERTED FORMAT 1 TO 0","SD source");
+fmt.push("PASS playback dashboard all 8 modes, Format 0, RAM and SD Format 1, original filename, track count, PPQN and 16 channels");
 let actualResult=null;
 if(actual){
  assert(actual[9]===1,"Optional test file must be Format 1");
