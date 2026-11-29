@@ -39,8 +39,22 @@ function suite(demos){
  assert(clear.paths.length===3&&clear.closed===2&&clear.sp===0xf000&&clear.output.filter(b=>b===254).length===3,'CLEAR inside burst and default ENTER restart');
  assert(clear.dashboards.every(d=>String.fromCharCode(...d.slice(11*64,12*64)).includes('MODE 6')),'default mode 6');
  let stop=cpu(long,'8',6,{keys:[50,0,56],clear:[]});assert(stop.paths.length===1&&stop.closed===1&&stop.output.at(-1)===252,'BREAK inside burst');
+ // Pause after some actual bytes, preserve packet order when receiver resumes.
+ let paused=cpu(long,'6',-1,{keys:[50,0,54,1],clear:[],ctsPauseAt:8,ctsPauseReads:10});
+ let plain=cpu(long,'6');
+ assert(eq(paused.output,plain.output)&&paused.blockedReads===10&&paused.ctsReads>=paused.output.length,'CTS pause/resume');
+ let blocked=cpu(long,'6',-1,{keys:[50,0,54],clear:[],ctsStuck:true});
+ assert(blocked.output.length===0&&blocked.consoleText.includes('CTS/UART TIMEOUT')&&!blocked.opened&&blocked.sp===0xf000,'CTS timeout startup');
+ let frozen=cpu(long,'6',-1,{keys:[50,0,54],clear:[],ctsStuck:true,frozenCTS:true});
+ assert(frozen.output.length===0&&frozen.consoleText.includes('CTS/UART TIMEOUT')&&!frozen.opened,'frozen clock bounded wait');
+ let inverse=cpu(long,'6',-1,{keys:[50,0,80,54,1],clear:[],ctsInvert:true});
+ assert(eq(inverse.output,plain.output)&&inverse.consoleText.includes('CTS READY: E8 BIT 7 LOW'),'polarity option');
+ let aborted=cpu(long,'6',-1,{keys:[50,0,54],clear:[],ctsPauseAt:8,ctsPauseReads:10,ctsKeyAt:3});
+ assert(aborted.output.at(-1)===252&&!aborted.opened&&aborted.sp===0xf000,'BREAK during CTS wait');
+ let cancelled=cpu(long,'6',-1,{keys:[50,0,54,1],clear:[],ctsPauseAt:8,ctsPauseReads:10,ctsKeyAt:3,ctsKey:2});
+ assert(cancelled.output.at(-1)===254&&!cancelled.opened&&cancelled.sp===0xf000,'CLEAR during CTS wait');
  return result;
 }
 const demos=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'].map(n=>[n,read('demos/'+n+'.MID')]);
 for(const r of suite(demos))console.log(JSON.stringify(r));
-console.log('PASS 30 Pico checks (28 expanded-stream cases, CLEAR and BREAK)');
+console.log('PASS 36 Pico checks (30 prior plus six flow-control cases)');

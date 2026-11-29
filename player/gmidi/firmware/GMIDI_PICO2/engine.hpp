@@ -1,4 +1,4 @@
-// GMIDI Pico 2 v1.1. Transport derived from Nano v0.5; native hardware adapter.
+// GMIDI Pico 2 v1.2. Transport derived from Nano v0.5; native hardware adapter.
 // Platform supplies midiWrite/midiReady/midiFlush/bridgeDelay/rxDiscard.
 #pragma once
 #include <cstdint>

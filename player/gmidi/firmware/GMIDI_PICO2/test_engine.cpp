@@ -13,6 +13,7 @@ static void midiFlush(){}
 static void bridgeDelay(unsigned ms){slept+=ms;}
 static void rxDiscard(){}
 #include "engine.hpp"
+#include "flow.hpp"
 static void input(std::initializer_list<uint8_t> bytes,uint32_t now){for(auto b:bytes)receive(b,now);}
 static void pump(uint32_t now,unsigned n=400){for(unsigned i=0;i<n;++i)service(now);}
 static void reset(){resetTransport();wire.clear();slept=0;}
@@ -64,5 +65,16 @@ int main(){
  for(unsigned i=0;i<CAP/8;++i)input({0xf4,8},0);
  assert(count==CAP&&groups==CAP);
  input({0xf4,8},0);assert(state==FAULT&&count==0);
- std::cout<<"PASS 17 engine cases\n";
+ FlowGate gate;
+ assert(!gate.update(0,0,0)); // initial ready
+ assert(gate.update(3072,0,0));assert(gate.update(1025,0,0));assert(!gate.update(1024,0,0));
+ assert(gate.update(0,12288,0));assert(gate.update(0,4097,0));assert(!gate.update(0,4096,0));
+ assert(gate.update(0,0,24));assert(gate.update(0,0,13));assert(!gate.update(0,0,12));
+ assert(gate.update(0,0,0,true));assert(!gate.update(0,0,0));
+ assert(gate.update(3072,12288,24));assert(gate.update(0,4096,13));assert(!gate.update(1024,4096,12));
+ // Exercise actual queue growth/drain, including compact F4 runs.
+ reset();input({0xf6,89},0);for(unsigned i=0;i<3;++i)input({0xf4,8},0);
+ assert(gate.update(0,count,groups));for(uint32_t now=0;now<650000;now+=100){pump(now,3);gate.update(0,count,groups);}
+ assert(groups<=12&&!gate.paused&&state==STREAM);
+ std::cout<<"PASS 23 engine/flow cases\n";
 }
