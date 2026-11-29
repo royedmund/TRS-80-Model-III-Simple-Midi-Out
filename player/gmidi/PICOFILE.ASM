@@ -1,4 +1,4 @@
-; PICOMIDI v2.0 native SMF uploader. MIT. Model III / FreHD.
+; PICOFILE v2.1 native SMF uploader. MIT. Model III / FreHD.
 ; FreHD browser/read routines derived from maintained GMIDI.
 ; A5 handshake, 4-byte little endian size + CRC, B blocks, P play.
 org 0x6000
@@ -10,10 +10,21 @@ ld (sd_port_active),a
 ld (return_flag),a
 ld (native_playing),a
 ld (cts_invert),a
+ld a,0xee
+ld (host_baud),a
 call clearbreak
 call sd_browser
 selected:
+xor a
+ld (closing),a
 ld hl,native_menu
+call print
+ld hl,baud9600
+ld a,(host_baud)
+cp 0xee
+jp z,show_baud
+ld hl,baud19200
+show_baud:
 call print
 choose:
 call checkbreak
@@ -30,6 +41,8 @@ jp z,normal
 ; ENTER is unchanged by AND DFh
 cp 13
 jp nz,choose
+ld a,(host_baud)
+jp setup
 normal:
 ld a,0xee
 jp setup
@@ -40,10 +53,15 @@ flip_cts:
 ld a,(cts_invert)
 xor 128
 ld (cts_invert),a
-ld hl,cts_msg
+ld hl,cts_low
+or a
+jp nz,show_cts
+ld hl,cts_high
+show_cts:
 call print
 jp choose
 setup:
+ld (host_baud),a
 push af
 xor a
 out (0xe8),a
@@ -64,6 +82,18 @@ ld a,h
 or l
 jp nz,file_big
 size_ok:
+ld hl,(m_filesize+2)
+ld a,h
+or l
+jp nz,size_valid
+ld hl,(m_filesize)
+ld a,h
+or a
+jp nz,size_valid
+ld a,l
+cp 14
+jp c,file_small
+size_valid:
 ld hl,upload_msg
 call print
 ld a,0xa5
@@ -79,19 +109,17 @@ inc hl
 djnz size_loop
 call crc_send
 call ack
-ld hl,(m_filesize)
-ld (left),hl
-ld hl,(m_filesize+2)
-ld (left+2),hl
+; Size is no longer needed after the header acknowledgement.
+; Reuse the FreHD file-size field as remaining-byte count.
 xor a
 ld (blocks_done),a
 block:
 call checkbreak
-ld hl,(left+2)
+ld hl,(m_filesize+2)
 ld a,h
 or l
 jp nz,full_block
-ld hl,(left)
+ld hl,(m_filesize)
 ld a,h
 or a
 jp nz,full_block
@@ -117,8 +145,8 @@ call crc_send
 call ack
 ld a,(blocks_done)
 inc a
-ld (blocks_done),a
 and 15
+ld (blocks_done),a
 jp nz,block_account
 ld a,46
 call 0x0033
@@ -126,14 +154,14 @@ block_account:
 ld a,(block_len)
 ld e,a
 ld d,0
-ld hl,(left)
+ld hl,(m_filesize)
 or a
 sbc hl,de
-ld (left),hl
-ld hl,(left+2)
+ld (m_filesize),hl
+ld hl,(m_filesize+2)
 ld de,0
 sbc hl,de
-ld (left+2),hl
+ld (m_filesize+2),hl
 jp block
 uploaded:
 ld a,0x55
@@ -215,8 +243,6 @@ ld (native_playing),a
 ld a,b
 cp 0x11
 jp nz,protocol_error
-jp end_ok
-end_ok:
 ld hl,done_msg
 ld a,1
 ld (return_flag),a
@@ -231,70 +257,88 @@ ld (return_flag),a
 ld hl,protocol_msg
 jp finish
 crc_reset:
-push hl
-ld hl,0xffff
-ld (crc),hl
-pop hl
+ld de,0xffff
 ret
 send_crc:
-; Preserve HL and BC; CRC-16/CCITT-FALSE.
+; CRC-16/CCITT-FALSE in DE. x=(D xor byte); x ^= x>>4.
+; new CRC=(old CRC<<8) xor (x<<12) xor (x<<5) xor x.
+; No per-byte memory traffic, lookup table or eight-iteration loop.
 push af
-push hl
 push bc
-ld hl,(crc)
-xor h
-ld h,a
-ld b,8
-crc_loop:
-add hl,hl
-jp nc,crc_next
-ld a,h
-xor 0x10
-ld h,a
-ld a,l
-xor 0x21
-ld l,a
-crc_next:
-djnz crc_loop
-ld (crc),hl
+xor d
+ld b,a
+srl a
+srl a
+srl a
+srl a
+xor b
+ld b,a
+add a,a
+add a,a
+add a,a
+add a,a
+ld c,a
+xor e
+ld d,a
+ld a,c
+add a,a
+xor b
+ld e,a
+ld a,b
+srl a
+srl a
+srl a
+xor d
+ld d,a
 pop bc
-pop hl
 pop af
 jp send
 crc_send:
-push hl
-ld hl,(crc)
-ld a,h
+ld a,d
 call send
-ld a,l
-call send
-pop hl
-ret
+ld a,e
+jp send
 send:
+; Fast path preserves DE (live CRC), HL (file pointer), BC (count).
+; EA bit 6: transmitter ready; E8 bit 7: CTS, configurable polarity.
 push bc
-push de
 ld c,a
-ld de,0
-send_wait:
-in a,(0xea)
-bit 6,a
-jp z,send_retry
 ld a,(cts_invert)
 ld b,a
+in a,(0xea)
+bit 6,a
+jp z,send_slow
 in a,(0xe8)
 xor b
 bit 7,a
 jp nz,send_ready
+send_slow:
+push de
+ld de,0
+send_wait:
+ld a,(closing)
+or a
+jp nz,send_check
+call checkbreak
+send_check:
+in a,(0xea)
+bit 6,a
+jp z,send_retry
+in a,(0xe8)
+xor b
+bit 7,a
+jp nz,send_resume
 send_retry:
 dec de
 ld a,d
 or e
 jp nz,send_wait
 jp link_error
+send_resume:
+pop de
 send_ready:
 ld a,c
 out (0xeb),a
-pop de
 pop bc
 ret
 recv:
@@ -325,6 +369,9 @@ ld hl,link_msg
 jp finish
 file_big:
 ld hl,big_msg
+jp finish
+file_small:
+ld hl,small_msg
 jp finish
 bad:
 ld hl,sd_errmsg
@@ -363,6 +410,8 @@ ret
 finish:
 ld sp,(savedsp)
 push hl
+ld a,1
+ld (closing),a
 ld a,(native_playing)
 or a
 jp z,closefile
@@ -371,6 +420,8 @@ ld (native_playing),a
 ld a,0x18
 call send
 call recv
+cp 0x12
+jp nz,protocol_error
 closefile:
 call sd_close
 pop hl
@@ -381,6 +432,9 @@ jp z,exit
 xor a
 ld (return_flag),a
 wait_release:
+ld a,(0x3840)
+bit 2,a
+jp nz,exit
 ld a,(0x3840)
 and 2
 jp nz,wait_release
@@ -404,27 +458,31 @@ call 0x0033
 pop hl
 inc hl
 jp print
-native_menu: db 13,"PICOMIDI V2.0 NATIVE FILE PLAYER",13,"ENTER/D 9600  F 19200  P CTS POLARITY",13,"CLEAR LIST  BREAK EXIT",13,0
-cts_msg: db 13,"CTS POLARITY TOGGLED",13,0
-upload_msg: db 13,"UPLOADING ORIGINAL MIDI FILE...",13,0
-validated_msg: db 13,"UPLOAD COMPLETE - VALIDATING ON PICO",13,0
+native_menu: db 13,"PICOFILE V2.1 - NATIVE MIDI",13,"D 9600  F 19200  P CTS POLARITY",13,"CLEAR LIST  BREAK EXIT",13,"ENTER: ",0
+baud9600: db "9600 BAUD",13,0
+baud19200: db "19200 BAUD",13,0
+cts_high: db 13,"CTS READY HIGH",13,0
+cts_low: db 13,"CTS READY LOW",13,0
+upload_msg: db 13,"UPLOADING MIDI...",13,0
+validated_msg: db 13,"VALIDATING ON PICO",13,0
 playing_msg: db 13,"PLAYING ON PICO - CLEAR LIST  BREAK EXIT",13,0
 done_msg: db 13,"END OF MIDI FILE",13,0
-stop_msg: db 13,"STOPPED - IF UPLOADING, WAIT 4S BEFORE RETRY",13,0
-link_msg: db 13,"SERIAL TIMEOUT OR RX ERROR - WAIT 4S BEFORE RETRY",13,0
-protocol_msg: db 13,"PICO REJECTED FILE OR CRC - WAIT 4S BEFORE RETRY",13,0
-big_msg: db 13,"FILE EXCEEDS 256 KIB NATIVE LIMIT",13,0
+stop_msg: db 13,"STOPPED - WAIT 4S IF UPLOADING",13,0
+link_msg: db 13,"SERIAL TIMEOUT/RX ERROR - WAIT 4S",13,0
+protocol_msg: db 13,"PICO REJECTED FILE/CRC - WAIT 4S",13,0
+big_msg: db 13,"FILE EXCEEDS 256 KIB LIMIT",13,0
+small_msg: db 13,"FILE TOO SHORT FOR MIDI",13,0
 savedsp: dw 0
 native_playing: db 0
 return_flag: db 0
 opened: db 0
 cts_invert: db 0
-crc: dw 0
+host_baud: db 0xee
+closing: db 0
 buffer_msg: db 13,"PICO FILE BUFFER USED: ",0
 buffer_pct: db 0
 blocks_done: db 0
 block_len: db 0
-left: dw 0,0
 m_filesize: dw 0,0
 sector: ds 256
 sd_browser:
@@ -802,7 +860,7 @@ ld hl,sd_cr
 call print
 ret
 sd_rawget:
-; Check keyboard on each event, each sector refill and each budget borrow.
+; Check keyboard at block boundaries and sector refills.
 ld a,(sd_avail)
 or a
 jp z,sd_refill
@@ -837,17 +895,10 @@ ld hl,sector
 inir
 ld hl,sector
 ld (sd_readptr),hl
-ld a,(sd_avail)
-dec a
-ld (sd_avail),a
-ld hl,(sd_readptr)
-ld a,(hl)
-inc hl
-ld (sd_readptr),hl
 pop hl
 pop de
 pop bc
-ret
+jp sd_rawget
 sd_wait:
 push bc
 ld bc,0
@@ -911,7 +962,7 @@ out (0xec),a
 xor a
 ld (sd_port_active),a
 ret
-sd_title: db "PICOMIDI V2 - FREHD SD CARD",13,"DIRECTORY:",13,0
+sd_title: db "PICOFILE V2.1 - FREHD SD CARD",13,"DIRECTORY:",13,0
 sd_help: db "1-9 SELECT  N NEXT  R RESTART  U UP  BREAK EXIT",13,0
 sd_empty: db "(NO MIDI FILES OR FOLDERS ON THIS PAGE)",13,0
 sd_cr: db 13,0

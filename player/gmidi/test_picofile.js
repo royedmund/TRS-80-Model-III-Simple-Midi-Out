@@ -30,11 +30,24 @@ function runSuite(demos){
  p=peer(mid,{noReply:true});r=cpu(mid,'6',-1,{keys:[50,0,13],clear:[],nativePeer:p});
  assert(r.consoleText.includes('SERIAL TIMEOUT')&&!r.opened,'missing ACK');checks++;
  p=peer(mid);r=cpu(mid,'6',-1,{keys:[50,0,80,13,1],clear:[],ctsInvert:true,nativePeer:p});
- assert(eq(p.received,mid)&&r.consoleText.includes('CTS POLARITY TOGGLED'),'CTS polarity');checks++;
+ assert(eq(p.received,mid)&&r.consoleText.includes('CTS READY LOW'),'CTS polarity');checks++;
  p=peer(mid);r=cpu(mid,'6',-1,{keys:[50,0,13],clear:[],ctsStuck:true,nativePeer:p});
  assert(!r.output.length&&r.consoleText.includes('SERIAL TIMEOUT'),'CTS stuck');checks++;
  p=peer(mid);r=cpu(mid,'6',-1,{keys:[50,0,13,1],clear:[],ctsPauseAt:9,ctsPauseReads:10,nativePeer:p});
  assert(eq(p.received,mid)&&r.blockedReads===10,'CTS pause');checks++;
+ // Exercise all byte values, exact block/sector boundaries and 32-bit length borrow.
+ for(const len of [14,127,128,129,255,256,257,65537]){
+  let mid=Array.from({length:len},(_,i)=>(i*73+19)&255);
+  let p=peer(mid),r=cpu(mid,'6',-1,{keys:[50,0,70,1],clear:[],nativePeer:p});
+  assert(eq(p.received,mid)&&p.blocks===Math.ceil(len/128)&&r.writes===0&&!r.opened,'boundary '+len);checks++;
+ }
+ for(const len of [0,13,262145]){
+  let mid=Array(len).fill(0),p=peer(mid),r=cpu(mid,'6',-1,{keys:[50,0,13],clear:[],nativePeer:p});
+  assert(!r.output.length&&!r.opened&&r.consoleText.includes(len<14?'FILE TOO SHORT':'FILE EXCEEDS'),'size check '+len);checks++;
+ }
+ // BREAK while CTS blocked in an upload must exit before sending more data.
+ p=peer(mid);r=cpu(mid,'6',-1,{keys:[50,0,13],clear:[],ctsPauseAt:9,ctsPauseReads:30,ctsKeyAt:3,nativePeer:p});
+ assert(r.output.length===9&&!r.opened&&r.consoleText.includes('STOPPED'),'BREAK while CTS blocked');checks++;
  return checks;
 }
 const source=fs.readFileSync(path.join(__dirname,'test_gmidi.js'),'utf8');
