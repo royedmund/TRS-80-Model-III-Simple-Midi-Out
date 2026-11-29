@@ -1,11 +1,12 @@
 Reference,Quantity,Part,Specification,Notes
 U1,1,Raspberry Pi Pico 2,RP2350 non-W,USB powered
-U2,1,MAX3232 module,3.3 V compatible,Check actual R1IN and R1OUT
+U2,1,MAX3232 module,3.3 V compatible with 2 drivers and 2 receivers exposed,Verify R1IN/R1OUT T1IN/T1OUT T2IN/T2OUT and optional R2IN/R2OUT
 U3,1,74AHCT125,DIP-14 5 V TTL input,Not 74HC125
 R1 R2,2,Resistor,220 ohm 1% 0.25 W,DIN current loop
-R3,1,Resistor,10k ohm,GP4 pull-up to 3.3 V
+R3 R4,2,Resistor,10k ohm,GP4 MIDI TX and GP3 software RTS pull-ups to 3.3 V
 C1,1,Ceramic capacitor,100 nF,AHCT supply decoupling
-J1,1,DB25 RS232 cable or connector,TXD and GND,Verify DB9 adaptor
+J1,1,DB25 RS232 cable or connector,TXD RXD CTS GND and optional RTS,Verify cable and DB9 adaptor continuity
 J2,1,DIN-5 female socket,180 degree,Verify pin numbering
 ,1,USB cable and regulated USB supply,5 V,No backfeed
-,1,Prototype board and wiring,,Common ground
+,1,830-point solderless breadboard,63 columns,Keep separate voltage rails
+,1,Jumper wire set,,Common ground and bridge split rails
