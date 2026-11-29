@@ -1,0 +1,65 @@
+name: Build GMIDI Pico 2 UF2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'player/gmidi/firmware/GMIDI_PICO2/**'
+      - '.github/workflows/pico2.yml'
+  pull_request:
+    paths:
+      - 'player/gmidi/firmware/GMIDI_PICO2/**'
+      - '.github/workflows/pico2.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Arm toolchain and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib cmake ninja-build libusb-1.0-0-dev
+      - name: Get official Pico SDK 2.2.0
+        run: git clone --depth 1 --branch 2.2.0 --recurse-submodules --shallow-submodules https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
+      - name: Test transport on host
+        working-directory: player/gmidi/firmware/GMIDI_PICO2
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra test_engine.cpp -o engine-test
+          ./engine-test
+      - name: Cross-compile both profiles
+        working-directory: player/gmidi/firmware/GMIDI_PICO2
+        run: |
+          cmake -S . -B build -G Ninja -DPICO_BOARD=pico2 -DPICO_SDK_PATH="$RUNNER_TEMP/pico-sdk" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+      - name: Check UF2 structure and checksums
+        working-directory: player/gmidi/firmware/GMIDI_PICO2
+        run: |
+          mkdir -p dist
+          cp build/gmidi_pico2_9600.uf2 build/gmidi_pico2_19200.uf2 dist/
+          python3 - <<'PY'
+          import pathlib, struct
+          files = sorted(pathlib.Path('dist').glob('*.uf2'))
+          assert len(files) == 2
+          for p in files:
+              b = p.read_bytes()
+              assert b and len(b) % 512 == 0
+              blocks = set()
+              for i in range(0, len(b), 512):
+                  m0,m1,flags,addr,size,num,total,family = struct.unpack_from('<8I',b,i)
+                  assert (m0,m1) == (0x0A324655,0x9E5D5157)
+                  assert struct.unpack_from('<I',b,i+508)[0] == 0x0AB16F30
+                  assert size <= 476 and total == len(b)//512
+                  assert flags & 0x2000 and family == 0xe48bff59, hex(family)
+                  blocks.add(num)
+              assert blocks == set(range(len(b)//512))
+              print(p.name,len(b),'bytes; RP2350 Arm Secure family verified')
+          assert files[0].read_bytes() != files[1].read_bytes()
+          PY
+          cd dist && sha256sum *.uf2 > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GMIDI-Pico2-UF2
+          path: player/gmidi/firmware/GMIDI_PICO2/dist/
+          if-no-files-found: error
