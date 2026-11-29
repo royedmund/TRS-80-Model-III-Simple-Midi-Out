@@ -1,4 +1,4 @@
-/* GMIDI Nano v0.6 — CTS-controlled framed transport only (MIT).
+/* GMIDI Nano v0.7 — CTS-controlled framed transport only (MIT).
  * Classic 5V ATmega328P, 16MHz. D10 NeoSWSerial RX, D11 unused,
  * D1 hardware MIDI TX 31250, D4 active-low RTS via MAX3232 T1IN.
  * HOST_BAUD=9600/19200; NANOMIDI.CMD modes 6/7/8/9.
@@ -25,7 +25,7 @@ static volatile uint8_t rx[256],rxHead=0,rxTail=0;
 static volatile bool rxLost=false;
 static void rxChar(uint8_t b){
  const uint8_t h=rxHead,next=uint8_t(h+1);
- if(next==rxTail){rxLost=true;return;}
+ if(next==rxTail){PORTD|=_BV(PD4);rxLost=true;return;}
  rx[h]=b;rxHead=next;
  // Interrupt-side high water protects the ring even during foreground work.
  if(uint8_t(next-rxTail)>=192)PORTD|=_BV(PD4);
@@ -75,6 +75,8 @@ static void cancelClock(){
 static void setTempo(uint32_t t){
  // Outside a practical 10–600 BPM range, disable clock only, keep music.
  if(t<100000UL||t>6000000UL){cancelClock();return;}
+ // Repeated tempo events do not need expensive AVR 64-bit division.
+ if(t==clockTempo)return;
  clockPhase=uint32_t(uint64_t(clockPhase)*t/clockTempo);
  clockTempo=t;
 }
@@ -237,7 +239,9 @@ void loop(){
   int b=rxRead();if(b<0)break;
   receive(uint8_t(b),micros());++received;
   if(resetRequested){PORTD|=_BV(PD4);resetTransport();updateFlow();return;}
-  updateFlow();
+  // Reevaluate at record boundaries and every eight bytes. The RX ISR
+  // independently asserts RTS at its high-water threshold.
+  if(!(startPending||lengthPending||frameRemaining||tempoBytes)||(received&7)==0)updateFlow();
   if((received&7)==0){if(rxOverflow())fail();service(micros());}
  }
  if(rxOverflow())fail();
