@@ -4,7 +4,7 @@ from pathlib import Path
 import re,csv,struct,sys
 root=Path(__file__).resolve().parent
 name=sys.argv[1].upper() if len(sys.argv)>1 else 'GMIDI'
-assert name in ('GMIDI','PICOMIDI','PICOFILE')
+assert name in ('GMIDI','PICOMIDI','PICOFILE','NANOMIDI')
 lines=(root/(name+'.ASM')).read_text(encoding='utf-8').splitlines()
 symbols={}; origin=0x6000
 r8={r:i for i,r in enumerate(['b','c','d','e','h','l','(hl)','a'])}
