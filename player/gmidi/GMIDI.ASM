@@ -1,10 +1,10 @@
-; GMIDI v0.6 — hybrid playback, song/settings dashboard, CLEAR GM reset — General MIDI playback, derived from SC55PLAY v0.2.1.
+; GMIDI v0.7 - universal MIDI 1.0 player for Model III RS-232.
 ; No instrument, channel, bank, pitch or percussion remapping.
-; Derived from the project's MIDIDRUM v0.3 and MIDISD v0.1, MIT license.
+; Original project code, MIT license.
 ; Format 0 streaming; Format 1 hybrid RAM/SD conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
 ; MIDI only. No cassette OUT. Existing UART at 9600 or experimental 19200, Nano MIDI at 31250.
 ; GS DT1/GM1/GM2 and selected universal SysEx validation, bounded message buffer, receiver gap.
-; Modes 4/5: legacy fast Nano v0.3; modes 6/7: framed MIDICLOCK v0.2.
+; All modes use matching GMIDI Nano firmware.
 ; Clock is generated on the Nano; original channel and supported SysEx payload unchanged.
 ; No CRC/sequence framing. Wire running status is preserved; screen refresh
 ; only during tick waits. No per-byte hex monitor in this version.
@@ -100,6 +100,8 @@ call rawget
 ld e,a
 ld (remaining),de
 playback_prompt:
+xor a
+ld (init_mode),a
 ld hl,prompt
 call print
 ask:
@@ -107,6 +109,18 @@ call checkbreak
 call 0x002b
 cp 1
 jp z,stop_playback
+cp 71
+jp z,select_gm1
+cp 103
+jp z,select_gm1
+cp 72
+jp z,select_gm2
+cp 104
+jp z,select_gm2
+cp 70
+jp z,select_file
+cp 102
+jp z,select_file
 ld (dash_mode),a
     cp 56
     jp z,fastclock25
@@ -123,7 +137,25 @@ jp z,buf30
 cp 50
 jp z,hz25
 cp 51
-jp nz,ask
+jp z,hz30
+jp ask
+select_gm1:
+ld a,1
+ld (init_mode),a
+ld hl,init_msg1
+jp show_selection
+select_gm2:
+ld a,3
+ld (init_mode),a
+ld hl,init_msg2
+jp show_selection
+select_file:
+xor a
+ld (init_mode),a
+ld hl,init_msgf
+show_selection:
+call print
+jp ask
 hz30:
     ld de,33333
 jp make_threshold
@@ -208,6 +240,11 @@ baud_set:
 out (0xe9),a
 ld a,0x6f
 out (0xea),a
+; Reset transport before each song without changing receiver mapping.
+ld a,0xfe
+call send
+call reset_guard
+call checkbreak
 ld a,1
 ld (playing),a
 ld hl,playingmsg
@@ -216,6 +253,7 @@ call init_display
 call start_buffer
 ld a,(0x4288)
     ld (target),a
+call init_init
 next_event:
 call checkbreak
 call vlq
@@ -310,6 +348,30 @@ jp finish
 ; Buffer a complete F0 event before transmitting. GM1/GM2 On, GM Off,
 ; broadcast Master Volume/Fine Tuning and restricted GS DT1 are admitted.
 ; No raw F7 escape, split SysEx or arbitrary bulk/other-model messages.
+init_init:
+    ; Per-song startup: 0=file-controlled, 1=GM1, 3=GM2.
+    ; Use active transport; preserve file events and channel assignments.
+    ld a,(init_mode)
+    or a
+    ret z
+    ld (init_reset+4),a
+    xor a
+    ld (tx_status),a
+    ld hl,init_reset
+    ld b,6
+init_init_loop:
+    ld a,(hl)
+    call send_midi
+    inc hl
+    djnz init_init_loop
+    ; Four nominal ticks including the reset interval.
+    call wait_tick
+    call wait_tick
+    call wait_tick
+    call wait_tick
+    ret
+init_reset: db 0xf0,0x7e,0x7f,0x09,0x03,0xf7
+
 sysex_f0:
     xor a
     ld (running),a
@@ -400,7 +462,7 @@ sxgm:
     jp nc,next_event
     jp sxsend
 sxmaster:
-    ; SH-01 MIDI implementation p.4: broadcast Master Volume (01)
+    ; Universal broadcast Master Volume (01)
     ; and Master Fine Tuning (03). Exact length and seven-bit data.
     ld a,(sxlen)
     cp 7
@@ -685,9 +747,13 @@ key_special:
     ld a,(0x429f)
     and 1
     jp nz,stop_playback
+    ld a,(playing)
+    or a
+    jp nz,clear_to_menu
     ld a,(opened)
     or a
-    ret z ; ignore CLEAR in browser or during key release
+    ret z
+clear_to_menu:
     ld a,1
     ld (return_flag),a
     ld hl,clearmsg
@@ -851,23 +917,24 @@ in a,(0xea)
 bit 6,a
 jp nz,send_ready
 djnz send_poll
-send_timeout:
+; Preserve browser return even if UART cleanup fails.
+ld a,(return_flag)
+or a
+jp nz,clear_uart_timeout
 xor a
-ld (return_flag),a
 ld (playing),a
 ld hl,uartmsg
+jp finish
+clear_uart_timeout:
+xor a
+ld (playing),a
+ld hl,clear_uart_msg
 jp finish
 send_ready:
 ld a,c
 out (0xeb),a
 pop bc
 ret
-usage:
-call checkbreak
-ld hl,usagemsg
-jp finish
-disk_error:
-call checkbreak
 bad:
 ld hl,badmsg
 finish:
@@ -906,21 +973,26 @@ finish_abort:
 call send
 jp closefile
 clear_reset:
-; FE is private host-to-Nano CLEAR token, never a musical byte in GMIDI.
-; The v0.4 firmware purges music, stops clock, sends GM System On,
-; flushes DIN and waits 100ms before logical reset or optional reboot.
+; FE purges queued music and restores RAW without changing instruments.
 ld a,0xfe
 call send
-; Give even Optiboot reset time to finish before another file is selectable.
-; 150 LDOS ticks = 5s at 30Hz or 6s at 25Hz. No new TX during this wait.
+call reset_guard
+jp closefile
+reset_guard:
+; 20 nominal LDOS ticks, bounded even if the timer stops.
 ld a,(0x4288)
 ld c,a
+ld de,0
 reset_wait:
 ld a,(0x4288)
 sub c
-cp 150
-jp c,reset_wait
-jp closefile
+cp 20
+ret nc
+dec de
+ld a,d
+or e
+jp nz,reset_wait
+ret
 raw_panic:
 ld b,16
 ld c,0xb0
@@ -966,7 +1038,6 @@ jp nz,close_for_browser
 call clearbreak
 close_for_browser:
 call sd_close
-done:
 pop hl
 call print
 ld a,(return_flag)
@@ -1023,6 +1094,16 @@ screen_clear:
     jp nz,screen_clear
     ld hl,0x3c00
     ld de,dash_title
+    ld a,(init_mode)
+    or a
+    jp nz,init_title_nonfile
+    ld de,dash_title_file
+    jp init_title_copy
+init_title_nonfile:
+    cp 1
+    jp nz,init_title_copy
+    ld de,dash_title_gm1
+init_title_copy:
     ld b,64
     call vcopy
     call dash_file_info
@@ -1343,16 +1424,22 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMIDI v0.6     ",13,"CLEAR: file list  BREAK: exit",13,0
-prompt: db 13,"RAW MIDI: 2=25Hz, 3=30Hz",13,"FAST NANO: 4=25Hz, 5=30Hz (v0.3 firmware)",13,"MIDI CLOCK: 6=25Hz, 7=30Hz (9600)",13,"FAST CLOCK: 8=25Hz, 9=30Hz (19200 FIRMWARE ONLY)",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMIDI v0.7  ",13,"CLEAR: file list  BREAK: exit",13,0
+prompt: db 13,"INIT: F=FILE (DEFAULT) G=GM1 H=GM2",13,"2/3 RAW 9600 (25/30Hz)",13,"4/5 BUFFERED 9600 (25/30Hz)",13,"6/7 CLOCK 9600 (25/30Hz)",13,"8/9 CLOCK 19200 (MATCH NANO BAUD)",13,"CLEAR: file list  BREAK: exit",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file.",13,0
 stoppedmsg: db 13,"Playback stopped.",13,0
-clearmsg: db 13,"Returning to file list (GM reset if playing).",13,0
-usagemsg: db 13,"Usage: GMIDI (no filename)   ",13,0
+clearmsg: db 13,"Returning to file list.",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
-dash_title: db "TRS-80 MODEL III GMIDI V0.6 - GENERAL MIDI                      "
+clear_uart_msg: db 13,"UART not ready - returning to file list.",13,0
+dash_title: db "TRS-80 MODEL III GMIDI V0.7 - GM2 INIT                          "
+dash_title_gm1: db "TRS-80 MODEL III GMIDI V0.7 - GM1 INIT                          "
+dash_title_file: db "TRS-80 MODEL III GMIDI V0.7 - FILE INIT                         "
+init_mode: db 0
+init_msg1: db 13,"GM1 startup selected. Choose 2-9.",13,0
+init_msg2: db 13,"GM2 startup selected. Choose 2-9.",13,0
+init_msgf: db 13,"File-controlled startup. Choose 2-9.",13,0
 dash_file: db "FILE:              FORMAT:   TRACKS: 00                         "
 dash_mode: db 50
 dash_modes:
@@ -1429,7 +1516,6 @@ target: db 0
 data1: db 0
 data2: db 0
 metatype: db 0
-fcb: ds 32
 sector: ds 256
 sd_browser:
 xor a
@@ -1841,7 +1927,6 @@ inir
 ld hl,sector
 ld (sd_readptr),hl
 ld a,(sd_avail)
-sd_have:
 dec a
 ld (sd_avail),a
 ld hl,(sd_readptr)
@@ -1915,7 +2000,7 @@ out (0xec),a
 xor a
 ld (sd_port_active),a
 ret
-sd_title: db "GMIDI - FREHD SD CARD   ",13,"DIRECTORY:",13,0
+sd_title: db "GMIDI - FREHD SD CARD",13,"DIRECTORY:",13,0
 sd_help: db "1-9 SELECT  N NEXT  R RESTART  U UP  BREAK EXIT",13,0
 sd_empty: db "(NO MIDI FILES OR FOLDERS ON THIS PAGE)",13,0
 sd_cr: db 13,0

@@ -29,7 +29,7 @@
 <text x="690" y="280">ATmega328P · 5 V / 16 MHz</text>
 <text x="1080" y="282">5-pin DIN · 180°</text>
 <text x="1080" y="400">Pins 1 and 3: NC</text>
-<text x="1080" y="421">To EMT-10 MIDI IN</text>
+<text x="1080" y="421">To receiver MIDI IN</text>
 </g>
 <g stroke="#25364a" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <!-- supply rail -->

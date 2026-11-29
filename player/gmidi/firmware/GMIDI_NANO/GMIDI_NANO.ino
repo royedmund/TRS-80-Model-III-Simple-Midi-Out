@@ -1,20 +1,13 @@
-/* GMIDI low-latency Nano bridge v0.4 -- same D10/D1/MAX3232 wiring.
+/* GMIDI low-latency Nano bridge v0.5 -- same D10/D1/MAX3232 wiring.
  * Classic 5V/16MHz ATmega328P Nano. D10 host RX; D1 MIDI TX 31250.
  * Install NeoSWSerial by SlashDevin via Arduino Library Manager.
- * HOST_BAUD=9600 or 19200; GMMIDI modes must match the uploaded profile.
+ * HOST_BAUD=9600 or 19200; GMIDI modes must match the uploaded profile.
  * F6 + 19/1E starts 25/30Hz framed playback. F1 + 6 nibbles = tempo.
  * F2 + count + MIDI payload = one timing interval; F3 = last frame.
- * FE private GM reset / optional reboot. FC immediate abort. Legacy v0.3 FD/F9 playback remains clock-free.
- * No MIDI IN or external clock slave support. See PROTOCOL.md.
+ * FE private transport reset without changing GM mapping. FC immediate abort. Legacy v0.3 FD/F9 playback remains clock-free.
+ * No MIDI IN or external clock slave support.
  */
 #include <Arduino.h>
-// Enable only on a Nano with verified watchdog-safe Optiboot.
-#ifndef CLEAR_WATCHDOG_REBOOT
-#define CLEAR_WATCHDOG_REBOOT 0
-#endif
-#if CLEAR_WATCHDOG_REBOOT
-#include <avr/wdt.h>
-#endif
 #ifndef HOST_BAUD
 #define HOST_BAUD 9600UL
 #endif
@@ -238,7 +231,7 @@ static void service(uint32_t now){
 }
 // CLEAR is intentionally blocking only during reset, never during music.
 // No bytes from the abandoned song may be forwarded after this point.
-static void resetGeneralMidi(){
+static void resetTransport(){
  const bool stop=clockArmed||clockRunning||clockStop;
  const bool endSx=sx||terminateSx;
  requestPanic();
@@ -250,15 +243,9 @@ static void resetGeneralMidi(){
   Serial.write(0xb0|ch);Serial.write(120);Serial.write(uint8_t(0));
   Serial.write(0xb0|ch);Serial.write(123);Serial.write(uint8_t(0));
  }
- const uint8_t gmOn[]={0xf0,0x7e,0x7f,0x09,0x01,0xf7};
- Serial.write(gmOn,sizeof(gmOn));
  Serial.flush();
  delay(100); // measured from last transmitted byte
-#if CLEAR_WATCHDOG_REBOOT
- wdt_enable(WDTO_15MS);
- for(;;){}
-#else
- // Safe fallback for old Nano bootloaders: reset all playback state
+ // Reset all playback state
  // and discard stale RX data without resetting the microcontroller.
  resetDecoder();clearQueue();
  for(uint8_t ch=0;ch<16;++ch)for(uint8_t i=0;i<16;++i)held[ch][i]=0;
@@ -272,7 +259,6 @@ static void resetGeneralMidi(){
  while(rxRead()>=0){}
  rxOverflow();
  state=RAW;resetRequested=false;
-#endif
 }
 void setup(){
  pinMode(LED_BUILTIN,OUTPUT);digitalWrite(LED_BUILTIN,LOW);
@@ -286,7 +272,7 @@ void loop(){
  for(;received<32;){
   int b=rxRead();if(b<0)break;
   receive(uint8_t(b),micros());++received;
-  if(resetRequested){resetGeneralMidi();return;}
+  if(resetRequested){resetTransport();return;}
   if((received&7)==0){if(rxOverflow())fail();service(micros());}
  }
  if(rxOverflow())fail();

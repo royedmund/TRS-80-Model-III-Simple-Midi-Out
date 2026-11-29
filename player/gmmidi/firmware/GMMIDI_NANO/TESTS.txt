@@ -1,9 +1,0 @@
-GMMIDI_NANO v0.3: exact sketch host C++ compilation against mock Arduino/NeoSWSerial/SoftwareSerial interfaces.
-46 meaningful tests passed. Profiles (baud, NeoSWSerial, lead us):
-9600,1,80000: 8/8; 19200,1,80000: 8/8
-9600,0,80000: 7/7; 19200,0,80000: 7/7
-19200,1,40000: 8/8; 9600,1,160000: 8/8
-Each profile: raw musical bytes, 193 MIDI clocks over 6 seconds (120 BPM 2s then 60 BPM 4s), legacy 160ms lead, incomplete frame and abort, RX overflow/fault recovery, UART backpressure, watchdog.
-Neo profiles additionally tested ISR callback ring wrap (127,000 byte pushes/pops per profile).
-Simulated first musical byte from first start byte: 81.042ms @9600/80ms, 80.521ms @19200/80ms, 40.521ms @19200/40ms, 161.042ms @9600/160ms.
-Mocks do not model AVR execution/interrupt sampling, real UART timing, electrical behaviour or audible latency. No AVR toolchain available. Physical verification pending.
