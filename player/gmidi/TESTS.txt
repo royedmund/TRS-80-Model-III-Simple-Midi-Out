@@ -17,3 +17,7 @@ All tests were restricted Z80/FreHD software mocks, not cycle-accurate emulation
 
 GMIDI v0.5 dashboard build: 10225 bytes, load 6000h–874Ch, entry 6000h, RAM arena 874Dh.
 PASS all previous Format 0 and 18 hybrid conversion regression checks on the rebuilt executable. PASS new dashboard screen assertions in modes 2–9, Format 0, Format 1 RAM and Format 1 SD, selected original filename, original track count, source, mode, baud, tick frequency, MIDI Clock setting, PPQN and 16 channel rows. Screen captured before starting playback. Existing exact-stream and tick-preservation tests pass. Allentown optional test not rerun for v0.5; preceding results refer to v0.4. Physical display, conversion timing and SD writes remain unverified. Nano v0.4 unchanged.
+
+
+GMIDI v0.6: 10275 bytes, load 6000h–877Eh, entry 6000h, RAM arena 877Fh.
+PASS all prior Z80/FreHD regression cases. PASS 24 GM2 path/mode combinations (native Format 0, Format 1 RAM, Format 1 SD; each mode 2–9). Independent expected expanded wire checks GM2 On, GM Off, GM1 On, melodic/rhythm banks, variation bank, effects and RPN, notes and drums, broadcast master volume and fine tuning. Reject invalid GM sub-ID, incorrect length, undocumented master balance and nonbroadcast master volume. RAM and SD outputs equal. No physical synthesizer test or AVR changes. CLEAR still GM1 reset.

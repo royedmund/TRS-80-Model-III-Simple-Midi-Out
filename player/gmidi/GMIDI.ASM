@@ -1,9 +1,9 @@
-; GMIDI v0.5 — hybrid playback, song/settings dashboard, CLEAR GM reset — General MIDI playback, derived from SC55PLAY v0.2.1.
+; GMIDI v0.6 — hybrid playback, song/settings dashboard, CLEAR GM reset — General MIDI playback, derived from SC55PLAY v0.2.1.
 ; No instrument, channel, bank, pitch or percussion remapping.
 ; Derived from the project's MIDIDRUM v0.3 and MIDISD v0.1, MIT license.
 ; Format 0 streaming; Format 1 hybrid RAM/SD conversion (1-16 tracks); PPQN; 32-bit MTrk length, 16-bit event delta/length VLQs.
 ; MIDI only. No cassette OUT. Existing UART at 9600 or experimental 19200, Nano MIDI at 31250.
-; GS DT1/GM System On validation, bounded message buffer, receiver gap.
+; GS DT1/GM1/GM2 and selected universal SysEx validation, bounded message buffer, receiver gap.
 ; Modes 4/5: legacy fast Nano v0.3; modes 6/7: framed MIDICLOCK v0.2.
 ; Clock is generated on the Nano; original channel and supported SysEx payload unchanged.
 ; No CRC/sequence framing. Wire running status is preserved; screen refresh
@@ -307,8 +307,8 @@ ld a,1
 ld (natural_end),a
 ld hl,finishedmsg
 jp finish
-; Buffer a complete F0 event before transmitting. Only GM System On
-; and Roland GS DT1 (model 42h, addresses 40h/41h) are admitted.
+; Buffer a complete F0 event before transmitting. GM1/GM2 On, GM Off,
+; broadcast Master Volume/Fine Tuning and restricted GS DT1 are admitted.
 ; No raw F7 escape, split SysEx or arbitrary bulk/other-model messages.
 sysex_f0:
     xor a
@@ -347,6 +347,8 @@ sxclean:
     ld a,(sxdata)
     cp 0x7e
     jp z,sxgm
+    cp 0x7f
+    jp z,sxmaster
     cp 0x41
     jp nz,next_event
     ld a,(sxlen)
@@ -391,7 +393,28 @@ sxgm:
     cp 9
     jp nz,next_event
     ld a,(sxdata+3)
+    ; Universal GM1 On, GM Off, GM2 On. Preserve addressed device.
     cp 1
+    jp c,next_event
+    cp 4
+    jp nc,next_event
+    jp sxsend
+sxmaster:
+    ; SH-01 MIDI implementation p.4: broadcast Master Volume (01)
+    ; and Master Fine Tuning (03). Exact length and seven-bit data.
+    ld a,(sxlen)
+    cp 7
+    jp nz,next_event
+    ld a,(sxdata+1)
+    cp 0x7f
+    jp nz,next_event
+    ld a,(sxdata+2)
+    cp 4
+    jp nz,next_event
+    ld a,(sxdata+3)
+    cp 1
+    jp z,sxsend
+    cp 3
     jp nz,next_event
 sxsend:
     call checkbreak
@@ -1320,7 +1343,7 @@ finish_display:
     ret
 header: db 77,84,104,100,0,0,0,6,0,0,0,1
 tracktag: db 77,84,114,107
-banner: db 13,"TRS-80 MODEL III GMIDI v0.5     ",13,"CLEAR: file list  BREAK: exit",13,0
+banner: db 13,"TRS-80 MODEL III GMIDI v0.6     ",13,"CLEAR: file list  BREAK: exit",13,0
 prompt: db 13,"RAW MIDI: 2=25Hz, 3=30Hz",13,"FAST NANO: 4=25Hz, 5=30Hz (v0.3 firmware)",13,"MIDI CLOCK: 6=25Hz, 7=30Hz (9600)",13,"FAST CLOCK: 8=25Hz, 9=30Hz (19200 FIRMWARE ONLY)",13,"CLEAR: file list  BREAK: exit",13,0
 playingmsg: db 13,"Playing MIDI...",13,0
 finishedmsg: db 13,"End of MIDI file.",13,0
@@ -1329,7 +1352,7 @@ clearmsg: db 13,"Returning to file list (GM reset if playing).",13,0
 usagemsg: db 13,"Usage: GMIDI (no filename)   ",13,0
 badmsg: db 13,"Cannot read file or unsupported MIDI format.",13,0
 uartmsg: db 13,"Serial UART not ready.",13,0
-dash_title: db "TRS-80 MODEL III GMIDI V0.5 - GENERAL MIDI                      "
+dash_title: db "TRS-80 MODEL III GMIDI V0.6 - GENERAL MIDI                      "
 dash_file: db "FILE:              FORMAT:   TRACKS: 00                         "
 dash_mode: db 50
 dash_modes:

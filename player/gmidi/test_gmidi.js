@@ -60,7 +60,7 @@ function cpu(mid,mode,stopAt=-1,scenario=null){
  }throw Error("step limit "+pc.toString(16));
 }
 function reference(mid){let p=22,run=0,tx=0,out=[],msgs=0,sx=0,ch=new Set;function vlq(){let n=0,b;do{b=mid[p++];n=n*128+(b&127)}while(b&128);return n}
-while(p<mid.length){vlq();let b=mid[p++];if(b===255){let k=mid[p++],l=vlq();p+=l;run=0;if(k===47)break}else if(b===240||b===247){let l=vlq(),a=mid.slice(p,p+l);p+=l;run=0;if(b===240&&l>=5&&l<=128&&a.at(-1)===247&&a.slice(0,-1).every(x=>x<128)&&((l===5&&a[0]===126&&a[2]===9&&a[3]===1)||(l>=10&&a[0]===65&&a[1]<32&&a[2]===66&&a[3]===18&&[64,65].includes(a[4])&&(a.slice(4,-1).reduce((a,b)=>a+b,0)&127)===0))){out.push(240,...a);tx=0;sx++}}
+while(p<mid.length){vlq();let b=mid[p++];if(b===255){let k=mid[p++],l=vlq();p+=l;run=0;if(k===47)break}else if(b===240||b===247){let l=vlq(),a=mid.slice(p,p+l);p+=l;run=0;if(b===240&&l>=5&&l<=128&&a.at(-1)===247&&a.slice(0,-1).every(x=>x<128)&&((l===5&&a[0]===126&&a[2]===9&&[1,2,3].includes(a[3]))||(l===7&&a[0]===127&&a[1]===127&&a[2]===4&&[1,3].includes(a[3]))||(l>=10&&a[0]===65&&a[1]<32&&a[2]===66&&a[3]===18&&[64,65].includes(a[4])&&(a.slice(4,-1).reduce((a,b)=>a+b,0)&127)===0))){out.push(240,...a);tx=0;sx++}}
 else{if(b&128)run=b;else p--;assert(run,"reference running");if(tx!==run){out.push(run);tx=run}let l=(run&224)===192?1:2;out.push(...mid.slice(p,p+l));p+=l;msgs++;ch.add(run&15)}}return {out,msgs,sx,channels:ch.size}}
 let results=[],wires={};
 for(let [name,mid] of demos){let ref=reference(mid);for(let mode of ["2","4","5"]){let q=cpu(mid,mode);assert(q.consoleText.includes("End of MIDI file."),"EOT "+name+" "+mode+" "+q.consoleText.slice(-100));assert(q.closed===1&&!q.opened&&q.port===0x20,"close");let music;if(mode==="2"){music=q.output.slice(0,-240);assert(q.output.length===ref.out.length+240,"raw cleanup length");assert(eq(q.output.slice(-3),[191,120,0]),"raw CC120")}else{assert(q.output[0]===(mode==="4"?253:249)&&q.output.at(-1)===250,"markers");music=q.output.slice(1,-1).filter(x=>x!==248);assert(q.output.filter(x=>x===248).length===q.ticks,"ticks");wires[name+"-"+mode]=q.output}
@@ -275,6 +275,40 @@ for(let mode of ["2","3","4","5","6","7","8","9"]){
 let r=dashRows(cpu(f1,"6"));assert(r[1].includes("FORMAT: 1")&&r[1].includes("TRACKS: 03")&&r[12].trim()==="SOURCE: RAM - CONVERTED FORMAT 1 TO 0","RAM source");
 r=dashRows(disk);assert(r[1].includes("FILE: TEST.MID")&&r[1].includes("FORMAT: 1")&&r[12].trim()==="SOURCE: FREHD /GMIDOUT.MID - CONVERTED FORMAT 1 TO 0","SD source");
 fmt.push("PASS playback dashboard all 8 modes, Format 0, RAM and SD Format 1, original filename, track count, PPQN and 16 channels");
+
+ // GM2 fixture: explicit independent expected bytes. No bank remapping,
+ // no MIDI 2.0 UMP, no arbitrary SysEx or device-specific patch writes.
+ const gm2events=[
+ [0,240,5,126,127,9,3,247],
+ [0,176,0,121],[0,176,32,1],[0,192,0],
+ [0,185,0,120],[0,185,32,0],[0,201,8],
+ [0,176,91,42],[0,176,93,20],[0,176,101,0],[0,176,100,1],[0,176,6,64],
+ [12,144,60,90],[0,153,36,100],
+ [24,240,7,127,127,4,1,0,100,247],
+ [0,240,7,127,127,4,3,0,64,247],
+ [24,128,60,0],[0,137,36,0],
+ [0,240,5,126,127,9,2,247],
+ [0,240,5,126,127,9,4,247], // reject invalid GM sub-ID
+ [0,240,7,127,127,4,2,0,64,247], // reject undocumented master balance
+ [0,240,7,127,16,4,1,0,100,247], // reject nonbroadcast master command
+ [0,240,6,126,127,9,3,0,247], // reject malformed length
+ [0,240,5,126,127,9,1,247],
+ [0,255,47,0]];
+ const gm2mid=smf([track(gm2events)],0);
+ const gm2expected=[240,126,127,9,3,247,176,0,121,176,32,1,192,0,185,0,120,185,32,0,201,8,176,91,42,176,93,20,176,101,0,176,100,1,176,6,64,144,60,90,153,36,100,240,127,127,4,1,0,100,247,240,127,127,4,3,0,64,247,128,60,0,137,36,0,240,126,127,9,2,247,240,126,127,9,1,247];
+ const gm2f1=smf([track([[0,255,81,3,7,161,32],[60,255,47,0]]),track(gm2events)]);
+ for(let mode of ["2","3","4","5","6","7","8","9"]){
+  const q=cpu(gm2mid,mode);
+  let wire=Number(mode)<4?q.output.slice(0,-240):Number(mode)<6?q.output.slice(1,-1).filter(x=>x!==248):decodeFrames(q.output,["6","8"].includes(mode)?25:30).music;
+  assert(eq(expandMusic(wire),gm2expected),"GM2 explicit expected wire mode "+mode);
+  assert(q.consoleText.includes("End of MIDI file."),"GM2 EOF");
+  const r=cpu(gm2f1,mode);
+  let w=Number(mode)<4?r.output.slice(0,-240):Number(mode)<6?r.output.slice(1,-1).filter(x=>x!==248):decodeFrames(r.output,["6","8"].includes(mode)?25:30).music;
+  assert(eq(expandMusic(w),gm2expected),"GM2 Format 1 RAM wire "+mode);
+  const disk=cpu(gm2f1,mode,-1,{keys:[50,0,83,Number(mode)+48],clear:[]});
+  assert(eq(disk.output,r.output)&&eq(disk.sdFiles["/GMIDOUT.MID"],r.merged),"GM2 Format 1 SD equivalence "+mode);
+  fmt.push("PASS GM2 native Format 0 + Format 1 RAM/SD mode "+mode+"; exact bank/controller/reset/master messages and malformed SysEx filtering");
+ }
 let actualResult=null;
 if(actual){
  assert(actual[9]===1,"Optional test file must be Format 1");
