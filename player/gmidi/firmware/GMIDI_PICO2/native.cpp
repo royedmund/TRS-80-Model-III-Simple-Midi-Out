@@ -47,7 +47,9 @@ static void stopSong(uint8_t s){playing=false;upload.reset();silence();have=fals
 static bool allowed(const Smf::Event&e){
  // Only complete universal GM1/GM2/Off and master volume/fine tuning.
  if(e.status!=0xf0||e.len<2||e.body[e.len-1]!=0xf7)return false;
+ if(e.len>128)return false;
  const uint8_t*p=e.body;for(uint32_t i=0;i+1<e.len;++i)if(p[i]&128)return false;
+ if(e.len>=10&&p[0]==0x41&&p[1]<32&&p[2]==0x42&&p[3]==0x12&&(p[4]==0x40||p[4]==0x41)){unsigned sum=0;for(uint32_t i=4;i+1<e.len;++i)sum+=p[i];return (sum&127)==0;}
  return (e.len==5&&p[0]==0x7e&&p[2]==9&&p[3]>=1&&p[3]<=3)
  ||(e.len==7&&p[0]==0x7f&&p[1]==0x7f&&p[2]==4&&(p[3]==1||p[3]==3));
 }
@@ -56,7 +58,7 @@ static void playback(){
  // bounded parser work per loop; no deep TX FIFO, poll host between bytes.
  if(!have){int r=smf.next(ev);if(r<=0){stopSong(r==0?0x11:0x15);return;}
   if(!songTime.advance(ev.tick)){stopSong(0x15);return;}have=true;txPos=0;}
- if(time_us_64()-startAt<songTime.us)return;
+ uint64_t now=time_us_64();if(now<startAt||now-startAt<songTime.us)return;
  if(ev.status==0xff){if(ev.meta==0x51)songTime.tempo=Smf::be(ev.body,3);have=false;return;}
  if(ev.status>=0xf0&&!allowed(ev)){have=false;return;}
  if(!uart_is_writable(uart1))return;
@@ -86,6 +88,7 @@ int main(){
    }else if(upload.phase==Upload::Idle&&b==0x3f)reply(status);
    else{uint8_t r=upload.byte(uint8_t(b));if(r)reply(r);}
   }
+  if(playing&&now-lastRx>3000000)stopSong(0x17);
   if(!playing&&upload.phase!=Upload::Idle&&now-lastRx>3000000){upload.reset();status=0x17;}
   playback();tight_loop_contents();
  }
