@@ -1,6 +1,6 @@
 // Restricted host Z80/FreHD simulation; no cycle/AVR/audio modeling.
 const fs=require('fs'),path=require('path');
-function verify(cmd,sym,demos){
+function verify(cmd,sym,demos,actual=null){
 function assert(v,m){if(!v)throw Error(m)}
 function eq(a,b){return a.length===b.length&&a.every((v,i)=>v===b[i])}
 function cpu(mid,mode,stopAt=-1,scenario=null){
@@ -258,7 +258,42 @@ let mr=cpu(large,"6",-1,{keys:[50,0,82,54],clear:[],convertOnly:true});
 let ds=cpu(large,"6",-1,{keys:[50,0,83,54],clear:[],convertOnly:true,high:sym.m_ram_start+4});
 assert(eq(ds.sdFiles["/GMIDOUT.MID"],mr.merged)&&ds.writes>1&&ds.seeks>10,"multi block disk "+ds.writes+" "+ds.seeks);
 fmt.push("PASS multi-block SD writes and input seeks ("+ds.writes+" writes; "+ds.seeks+" seeks); matches RAM bytes");
-return {results,wires,clearResults,gmResults,clockResults,fmt};
+
+let actualResult=null;
+if(actual){
+ assert(actual[9]===1,"Optional test file must be Format 1");
+ const ar=cpu(actual,"6",-1,{keys:[50,0,82,54],clear:[],convertOnly:true});
+ assert(ar.merged.length>22,"RAM conversion "+ar.consoleText);
+ const as=cpu(actual,"6",-1,{keys:[50,0,83,54],clear:[],convertOnly:true,high:sym.m_ram_start+4});
+ assert(eq(as.sdFiles["/GMIDOUT.MID"],ar.merged),"RAM/SD output mismatch");
+ const playback=cpu(actual,"6",-1,{keys:[50,0,83,54],clear:[]});
+ const baseline=cpu(ar.merged,"6");
+ assert(eq(playback.output,baseline.output)&&playback.ticks===baseline.ticks,"Converted playback differs");
+ const played=decodeFrames(playback.output,25);
+ assert(eq(played.music,reference(ar.merged).out),"MIDI stream mismatch");
+ // Independent SMF parser checks original event bytes and absolute timestamps.
+ // Ignore per-track EOT and the converter's empty sequencer-specific fillers.
+ function decodeTrackFile(buf){
+  let p=14,events=[],tracks=buf[10]*256+buf[11];
+  function vlq(){let v=0,b;do{b=buf[p++];v=v*128+(b&127)}while(b&128);return v}
+  for(let t=0;t<tracks;t++){
+   let n=buf.slice(p+4,p+8).reduce((v,b)=>v*256+b,0);p+=8;
+   let end=p+n,time=0,run=0;
+   while(p<end){
+    time+=vlq();let b=buf[p++];
+    if(b===255){let typ=buf[p++],n=vlq(),body=buf.slice(p,p+n);p+=n;run=0;if(typ===47||typ===127&&n===0)continue;events.push([time,t,[255,typ,...body]])}
+    else if(b===240||b===247){let n=vlq();events.push([time,t,[b,...buf.slice(p,p+n)]]);p+=n;run=0}
+    else{if(b&128)run=b;else p--;let n=(run&224)===192?1:2;events.push([time,t,[run,...buf.slice(p,p+n)]]);p+=n}
+   }
+   assert(p===end,"track boundary");
+  }
+  return events.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(e=>[e[0],e[2]]);
+ }
+ const before=decodeTrackFile(actual),after=decodeTrackFile(ar.merged);
+ assert(JSON.stringify(before)===JSON.stringify(after),"Original event/timestamp preservation");
+ actualResult={input:actual.length,output:ar.merged.length,events:before.length,notes:before.filter(e=>(e[1][0]&240)===144&&e[1][2]>0).length,music:played.music.length,ticks:playback.ticks,writes:as.writes,seeks:as.seeks};
+}
+return {results,wires,clearResults,gmResults,clockResults,fmt,actualResult};
 }
 const dir=__dirname,cmd=Array.from(fs.readFileSync(path.join(dir,'GMIDI.CMD'))),sym=Object.fromEntries(fs.readFileSync(path.join(dir,'GMIDI.MAP'),'utf8').trim().split('\n').map(l=>{const [v,k]=l.split(' ');return [k,parseInt(v,16)]}));
-const demos=['SC55DEMO','VELVET'].map(n=>[n,Array.from(fs.readFileSync(path.join(dir,'../sc55play',n+'.MID')))]);const q=verify(cmd,sym,demos);for(const r of q.results)console.log(JSON.stringify(r));for(const [name,wire] of Object.entries(q.wires))fs.writeFileSync(path.join(dir,name+'.wire'),Buffer.from(wire));console.log('PASS buffered BREAK and file closure');for(const s of q.clearResults)console.log(s);for(const s of q.gmResults)console.log(s);for(const s of q.clockResults)console.log(s);for(const s of q.fmt)console.log(s);
+const demos=['SC55DEMO','VELVET'].map(n=>[n,Array.from(fs.readFileSync(path.join(dir,'../sc55play',n+'.MID')))]);const q=verify(cmd,sym,demos,process.argv[2]?Array.from(fs.readFileSync(process.argv[2])):null);for(const r of q.results)console.log(JSON.stringify(r));for(const [name,wire] of Object.entries(q.wires))fs.writeFileSync(path.join(dir,name+'.wire'),Buffer.from(wire));console.log('PASS buffered BREAK and file closure');for(const s of q.clearResults)console.log(s);for(const s of q.gmResults)console.log(s);for(const s of q.clockResults)console.log(s);for(const s of q.fmt)console.log(s);if(q.actualResult)console.log('PASS optional Format 1 file: '+JSON.stringify(q.actualResult));

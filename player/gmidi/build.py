@@ -3,7 +3,7 @@
 from pathlib import Path
 import re,csv,struct
 root=Path(__file__).resolve().parent
-lines=(root/'GMIDI.ASM').read_text().splitlines()
+lines=(root/'GMIDI.ASM').read_text(encoding='utf-8').splitlines()
 symbols={}; origin=0x6000
 r8={r:i for i,r in enumerate(['b','c','d','e','h','l','(hl)','a'])}
 r16={r:i for i,r in enumerate(['bc','de','hl','sp'])}

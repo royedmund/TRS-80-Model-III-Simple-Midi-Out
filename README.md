@@ -143,9 +143,9 @@ The player supports running status, tempo changes, note and controller messages,
 
 To audition Piano 1 and Brass in an alternating original piece, run `MIDIPLAY PIANOBRS/MID:0`. See the [historical demo documentation](player/README-v0.7.md#original-piano-and-brass-test-piece) for details and test results.
 
-## General MIDI — GMIDI v0.3 / GMMIDI v0.2 (experimental)
+## General MIDI — GMIDI v0.4 / GMMIDI v0.2 (experimental)
 
-[GMIDI.CMD v0.3](player/gmidi/GMIDI.CMD) — case-insensitive directory commands, CLEAR sends GM System On and resets Nano playback state (optional watchdog reboot). Requires [Nano v0.4 firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino). Run `GMIDI` from LDOS. [GMIDI source and instructions](player/gmidi/README.md). Rebuild verified byte-for-byte on 29 November 2026; owner confirmed Nano firmware compilation after installing NeoSWSerial. Physical playback remains pending.
+[GMIDI.CMD v0.4](player/gmidi/GMIDI.CMD) — **hybrid Format 0/1 player**. Format 0 streams directly; Format 1 merges in RAM or creates a new `/GMIDOUT.MID` directly on the FAT SD card, then plays it. A/a automatic (SD fallback requires S), R/r RAM, S/s SD. Supports up to 16 tracks and 65,535 bytes input/output in SD mode. No overwrite of existing files. Retains case-insensitive navigation, CLEAR GM reset, 16-channel dashboard and serial priority. Uses unchanged [Nano v0.4 firmware](player/gmidi/firmware/GMIDI_NANO/GMIDI_NANO.ino). [GMIDI instructions, limits, FreHD credits and validation](player/gmidi/README.md). Allentown original Format 1 passed exact-event RAM/SD mock conversion and playback. Physical FreHD writes and hardware timing remain unverified; use a backed-up SD card for initial testing.
 
 [Download GMMIDI.CMD](player/gmmidi/GMMIDI.CMD) · [Documentation and validation](player/gmmidi/README.md)
 

@@ -1,3 +1,15 @@
-GMIDI v0.3 build: 6295 bytes, 6000h–782Eh, entry 6000h.
-PASS 6 legacy full-song, 5 CLEAR/BREAK and 8 GM semantic checks; 8 framed full-song and 8 framed GM contract checks; clock BREAK modes 6–9; uppercase/lowercase N/R/U; CLEAR token FE in all 8 playback modes. Mock only, not physical baud switching.
-Exact firmware Git blob 6f8bd63f59f2c948194eec12885d298150c2d147 tested with desktop g++ and Arduino API mocks at 9600/19200 x NeoSWSerial/SoftwareSerial. 38 meaningful passes (40 invocations including 2 no-op fallback ring checks). Raw, clock (193 pulses), legacy, incomplete, overflow, backpressure, watchdog timeout, Neo RX ring, CLEAR with queued music and active clock, CLEAR while SysEx open. Exact GM reset suffix, controller cleanup, simulated 100ms delay, empty FIFO and restart verified. True watchdog reboot branch not compiled or executed on AVR. Hardware verification pending.
+GMIDI v0.4 experimental hybrid — 9390 bytes, load 6000h–8415h, entry 6000h, RAM arena 8416h.
+PASS all existing Z80/FreHD regression suites: 6 legacy full-song cases, 5 CLEAR/BREAK cases, 8 GM semantic cases, 8 framed full-song cases, 8 framed GM cases, clock BREAK and case-insensitive navigation/CLEAR.
+18 new checks:
+- Exact merged Format 0 bytes and playback equivalent to independent fixture for modes 2–9.
+- 32-bit absolute times across 65535 and 3-byte VLQ boundaries.
+- Low RAM rejection before TX; missing EOT rejection before TX.
+- CLEAR reconverts next selection and resets memory reader.
+- Direct SD conversion, exact file bytes and reopened playback.
+- Low-RAM automatic fallback and stack unwind; late RAM output overflow fallback.
+- Existing output collision refuses overwrite and emits no MIDI.
+- SD write failure prevents playback.
+- Multi-block SD writes / seeks match RAM output (10 writes, 25 seeks).
+Actual user-supplied Allentown (not distributed): 10812 bytes, 7 tracks, 96 PPQN; original SHA256 d7ebfef581f7a1dd3091fb714c56654560ba9a160e7348db902033429659440a.
+PASS RAM and SD output identical, 13650 bytes, 3377 non-EOT events with exact absolute timestamps and event bytes, 1672 positive-velocity note-ons. Mode 6 playback wire matches direct Format 0 baseline: 8836 musical bytes, 4615 intervals. Mock 55 writes, 2179 seeks. Optional test accepts local source file.
+All tests were restricted Z80/FreHD software mocks, not cycle-accurate emulation, LDOS/FreHD hardware, real SD writes or audio. Existing Nano v0.4 firmware unchanged.
