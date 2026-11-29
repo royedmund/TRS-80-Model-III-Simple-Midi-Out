@@ -151,6 +151,10 @@ To audition Piano 1 and Brass in an alternating original piece, run `MIDIPLAY PI
 
 Dedicated General MIDI player retaining the 16-channel display and all original channel, program, bank, percussion and controller messages. No EMT-10 remapping or automatic reset. Native format 0, restricted SysEx. Modes 2–5 retain raw/legacy 9600 baud, 6/7 add framed MIDI Clock at 9600, and 8/9 add experimental 19200 baud with matching [low-latency Nano firmware](player/gmmidi/firmware/GMMIDI_NANO/GMMIDI_NANO.ino). Same D10/D1/MAX3232 wiring; NeoSWSerial RX callback, 255-byte receive ring, 512-byte playback FIFO, nominal 80 ms clock lead. Mock-tested; AVR compilation and physical playback pending.
 
+## Roland GAIA SH-01 — GAIAPLAY v0.1 (experimental)
+
+[GAIAPLAY.CMD](player/gaiaplay/GAIAPLAY.CMD) is a dedicated GM1/GM2 player for the SH-01 with native SMF Format 0 and hybrid Format 1 RAM/SD conversion. Choose G=GM1, H=GM2 (default), or F=file-controlled startup, then transport 2–9. Preserves original channel messages and supported SysEx; GAIA has 15 PCM parts and a separate native synth channel. No new wiring or firmware required. [Setup, downloads and validation](player/gaiaplay/README.md). 74 restricted Z80/FreHD software checks passed; hardware playback pending.
+
 ## Roland SC-55 Sound Canvas — SC55PLAY v0.2.1 (experimental)
 
 A separate pure MIDI player for the Roland SC-55, using the optimised FreHD native SD-card playback engine. Supports all 16 MIDI channels, channel 10 drums, 32-bit MIDI track sizes, outgoing running status, restricted checksum-validated Roland GS SysEx and a 16-channel dashboard. No cassette output. v0.2.1 uses the same [fast v0.3 Nano firmware](player/firmware/serial_to_midi_fast/serial_to_midi_fast.ino) as MIDISD, including the 512-byte FIFO and 160 ms nominal lookahead. The previous one-byte timing marker protocol is retained; per-byte hexadecimal recording is removed. CLEAR stops the current song and returns to the same SD directory; BREAK exits to LDOS.
