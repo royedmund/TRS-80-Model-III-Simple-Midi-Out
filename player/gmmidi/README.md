@@ -28,3 +28,7 @@ Native format 0, synchronous PPQN, 32-bit track length, max individual delta or 
 ## Validation
 
 Existing six full-song, five CLEAR/BREAK and eight GM semantic-stream tests passed. Additional four clock modes on two demos and eight GM contract tests passed, including original payload, tick counts, 9600/19200 UART register selection, bounded threshold multiply and all 16 dashboard channel labels. BREAK and CLEAR back to legacy mode passed. The Nano sketch passed 46 host-side mock checks at six profiles. See [TESTS.txt](TESTS.txt) and [Nano results](firmware/GMMIDI_NANO/TESTS.txt). Rebuild using `python build.py`; run `node test_gmmidi.js` (Node.js 18+). Actual AVR compilation, physical serial sampling, audio and hardware timing remain unverified. SC55PLAY and EMT-10 executables and existing firmware unchanged. Prior GMMIDI v0.1 is available in commit 2a292e79626b2dec8a851c20cc04b021607a9f8d.
+
+## Short command name
+
+[GMIDI/CMD](../gmidi/GMIDI.CMD) is the same v0.2 engine under the shorter command name; see [GMIDI instructions](../gmidi/README.md).

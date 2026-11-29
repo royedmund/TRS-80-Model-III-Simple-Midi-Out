@@ -143,7 +143,9 @@ The player supports running status, tempo changes, note and controller messages,
 
 To audition Piano 1 and Brass in an alternating original piece, run `MIDIPLAY PIANOBRS/MID:0`. See the [historical demo documentation](player/README-v0.7.md#original-piano-and-brass-test-piece) for details and test results.
 
-## General MIDI — GMMIDI v0.2 (experimental)
+## General MIDI — GMMIDI / GMIDI v0.2 (experimental)
+
+[GMIDI.CMD short-name build](player/gmidi/GMIDI.CMD) — same optimised engine, run `GMIDI` from LDOS. [GMIDI source and instructions](player/gmidi/README.md).
 
 [Download GMMIDI.CMD](player/gmmidi/GMMIDI.CMD) · [Documentation and validation](player/gmmidi/README.md)
 

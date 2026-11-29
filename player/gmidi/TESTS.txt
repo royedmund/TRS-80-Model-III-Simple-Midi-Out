@@ -1,0 +1,7 @@
+GMIDI v0.2 — 6233 bytes, entry 6000h, load 6000h–77F0h.
+Built by replacing four fixed-width UI strings in the existing GMMIDI v0.2 binary, with matching changes in assembly source; engine and addresses unchanged.
+PASS six legacy full-song checks, five CLEAR/BREAK checks, eight GM semantic-stream checks.
+PASS eight framed full-song checks (SC55DEMO 2625 musical bytes; VELVET 7412), original ticks and payload, UART E9h values EE/FF and all 16 dashboard labels.
+PASS eight framed GM tests covering all 128 programs on all 16 channels with and without explicit GM System On.
+PASS BREAK all four clock modes and CLEAR from 19200 to 9600 restores legacy sender.
+Actual renamed executable was exercised in Z80/FreHD mock. No physical hardware test.
