@@ -2,6 +2,18 @@
 
 **GMIDI v0.9 (experimental)** is the sole player for the Model III RS-232 MIDI OUT interface. One native Z80 executable, one matching Nano firmware, one wiring diagram. GM1, GM2 and file-controlled MIDI 1.0 playback; SMF Format 0 and 1. No instrument remapping.
 
+## Interface previews
+
+The following green-monochrome 64 × 16 screen illustrations are based on GMIDI v0.9's source and software mock. They are not photographs or actual emulator screenshots. Example filenames and screen placement are illustrative; the dashboard uses a captured mock playback screen with the demo filename substituted for the mock's TEST.MID.
+
+| FreHD file browser | Format 1 conversion |
+| --- | --- |
+| ![File browser](assets/interface/file-browser.svg) | ![Conversion prompt](assets/interface/format1-conversion.svg) |
+| **Playback settings** | **16-channel playback dashboard** |
+| ![Playback settings](assets/interface/playback-options.svg) | ![Playback dashboard](assets/interface/playback-dashboard.svg) |
+
+Select a MIDI file using 1–9. For Format 1, ENTER/A attempts RAM conversion; S creates a new SD output after confirmation. At the playback settings prompt, ENTER repeats the selected mode. CLEAR during playback returns to the directory, and BREAK exits to LDOS.
+
 ## Downloads and installation
 
 - [GMIDI.CMD](player/gmidi/GMIDI.CMD) — 10,396 bytes; load 6000h–87F3h, entry 6000h.

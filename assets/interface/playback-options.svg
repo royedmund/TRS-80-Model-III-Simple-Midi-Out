@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 832 512" role="img" aria-label="Playback settings"><title>Playback settings</title><rect width="832" height="512" rx="16" fill="#101510"/><rect x="18" y="18" width="796" height="476" rx="20" fill="#030a05" stroke="#35433a" stroke-width="2"/><g fill="#b0eeb2" font-family="monospace" font-size="19" xml:space="preserve"><text x="32" y="52" textLength="324" lengthAdjust="spacingAndGlyphs">Selected: /MIDI/GM1FMT0.MID</text>
+<text x="32" y="80" textLength="0" lengthAdjust="spacingAndGlyphs"></text>
+<text x="32" y="108" textLength="348" lengthAdjust="spacingAndGlyphs">F FILE / G GM1 / H GM2 (KEPT)</text>
+<text x="32" y="136" textLength="444" lengthAdjust="spacingAndGlyphs">2/3 RAW  4/5 BUFFER  6/7 CLOCK (9600)</text>
+<text x="32" y="164" textLength="336" lengthAdjust="spacingAndGlyphs">8/9 CLOCK 19200 - MATCH NANO</text>
+<text x="32" y="192" textLength="240" lengthAdjust="spacingAndGlyphs">EVEN 25HZ / ODD 30HZ</text>
+<text x="32" y="220" textLength="216" lengthAdjust="spacingAndGlyphs">ENTER: PLAY MODE 2</text>
+<text x="32" y="248" textLength="276" lengthAdjust="spacingAndGlyphs">CLEAR LIST / BREAK EXIT</text></g></svg>
