@@ -1,0 +1,9 @@
+# ESP32 RS232 native MIDI bridge (experimental)
+Reuses PICOFILE.CMD v2.1, native 128-byte CRC transfer, 256 KiB file arena, SMF 0/1 PPQN parser, tempo and MIDI clock. The protocol/parser headers are copied unchanged from GMIDI_PICO2 for Arduino IDE standalone use. GPIOs in config.hpp are examples for an original ESP32-WROOM only. Do not flash/connect until board routing is checked. Requires two independent UARTs plus USB programming/debug. Arduino ESP32 core 3.x target; build not yet verified. Default 9600; change HOST_BAUD to 19200 and select matching host speed. Software-driven RTS through RS232 transceiver, low TTL ready, high pause; not native automatic UART RTS. Host stop-and-wait bounds outstanding bytes. No Wi-Fi/Bluetooth started. 1 ms periodic scheduler yield is a prototype timing compromise.
+ 
+## Connections
+TRS DB25 pin 2 TX -> RS232 receiver -> HOST_RX; pin 3 RX <- RS232 driver <- HOST_TX; pin 5 CTS <- RS232 driver <- HOST_RTS; pin 7 ground. Verify connector direction and DTE/DCE routing. If onboard board lacks handshake output, add a spare 3.3 V-compatible MAX3232 driver. Never connect RS232 voltages to GPIO.
+MIDI_TX -> 74HCT125 pin 2, pin 1 ground, pin 3 through 220 ohms to DIN pin 5; USB 5 V through 220 ohms to DIN pin 4. Pin 14 5 V, pin 7 ground, 100 nF across supply. Disable unused gates (4,10,13 high; 5,9,12 ground). DIN pin 2 shield/source ground per MIDI output specification. 74LS125 not recommended due to idle HIGH voltage; use HCT or AHCT. Common logic ground. Add 10k pull-up to 3.3 V on HOST_RTS. Verify power rails and idle MIDI current before connecting synth.
+ 
+## First test
+Compile for exact board in Arduino IDE, verify memory usage, flash, check CTS polarity and 9600 baud with PICOFILE. Upload GM1FMT0.MID, then format 1, test CLEAR/BREAK and unplug watchdog. Physical performance and compilation are unverified. UART TX readiness and scheduler jitter need measurement.
