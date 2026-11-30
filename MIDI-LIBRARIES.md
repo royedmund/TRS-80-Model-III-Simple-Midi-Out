@@ -1,5 +1,9 @@
 # MIDI library evaluation and adoption policy
 
+## Active scope — RS-232 to DIN-5 MIDI OUT only
+
+All Nano, Pico 2/MidiMuso and independent ESP32 releases target RS-232 input and standard 31250-baud DIN-5 MIDI output. USB MIDI, Bluetooth, Wi-Fi, RTP-MIDI, Ethernet MIDI and other network transports are explicitly out of scope. USB power/programming is permitted. Do not add wireless or USB MIDI dependencies, initialization, menus or build targets. References to alternative transports below are archival research only, not planned features. Evaluate libraries solely for MIDI encoding, running status, SysEx, timing and resource efficiency on the wired path. Preserve existing Pico firmware and independent ESP32 development.
+
 Keep the existing Nano, Pico 2/MidiMuso and ESP32 implementations independently buildable. Do not change stable Pico sources for ESP32 development. Prefer mature libraries where measurable benefits justify dependencies; preserve RS232 framing, CTS, FreHD and host control.
 
 | Reference | Target | Decision |
