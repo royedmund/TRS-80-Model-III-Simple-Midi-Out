@@ -1,4 +1,4 @@
-; ESP32MID v0.1 native SMF uploader. MIT. Model III / FreHD.
+; ESP32MID v0.2 native SMF uploader. MIT. Model III / FreHD.
 ; FreHD browser/read routines derived from maintained GMIDI.
 ; A6 handshake, 4-byte little endian size + CRC, B blocks, P play.
 org 0x6000
@@ -31,6 +31,8 @@ call checkbreak
 call 0x002b
 cp 1
 jp z,stop_playback
+cp 13
+jp z,enter_baud
 and 0xdf
 cp 80
 jp z,flip_cts
@@ -38,9 +40,8 @@ cp 70
 jp z,fast
 cp 68
 jp z,normal
-; ENTER is unchanged by AND DFh
-cp 13
-jp nz,choose
+jp choose
+enter_baud:
 ld a,(host_baud)
 jp setup
 normal:
@@ -69,6 +70,15 @@ pop af
 out (0xe9),a
 ld a,0x6f
 out (0xea),a
+; Drain stale replies from previous session.
+ld b,16
+flush_rx:
+in a,(0xea)
+bit 7,a
+jp z,flush_done
+in a,(0xeb)
+djnz flush_rx
+flush_done:
 ld hl,(m_filesize+2)
 ld a,h
 or a
@@ -458,7 +468,7 @@ call 0x0033
 pop hl
 inc hl
 jp print
-native_menu: db 13,"ESP32MID V0.1 - NATIVE MIDI",13,"D 9600  F 19200  P CTS POLARITY",13,"CLEAR LIST  BREAK EXIT",13,"ENTER: ",0
+native_menu: db 13,"ESP32MID V0.2 - NATIVE MIDI",13,"D 9600  F 19200  P CTS POLARITY",13,"CLEAR LIST  BREAK EXIT",13,"ENTER: ",0
 baud9600: db "9600 BAUD",13,0
 baud19200: db "19200 BAUD",13,0
 cts_high: db 13,"CTS READY HIGH",13,0
@@ -961,7 +971,7 @@ out (0xec),a
 xor a
 ld (sd_port_active),a
 ret
-sd_title: db "ESP32MID V0.1 - FREHD SD CARD",13,"DIRECTORY:",13,0
+sd_title: db "ESP32MID V0.2 - FREHD SD CARD",13,"DIRECTORY:",13,0
 sd_help: db "1-9 SELECT  N NEXT  R RESTART  U UP  BREAK EXIT",13,0
 sd_empty: db "(NO MIDI FILES OR FOLDERS ON THIS PAGE)",13,0
 sd_cr: db 13,0

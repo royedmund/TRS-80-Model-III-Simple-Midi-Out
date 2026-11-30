@@ -18,7 +18,7 @@ Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1
 | Arduino Nano ATmega328P | [NANOMIDI.CMD](Nano/NANOMIDI.CMD) | [Nano CTS guide](Nano/NANOMIDI.md) |
 | Arduino Mega 2560 | [NANOMIDI.CMD](Nano/NANOMIDI.CMD) | [Independent Mega firmware and wiring](Mega2560/) |
 | Pico 2 / MidiMuso | [PICOFILE.CMD](Pico2/PICOFILE.CMD) | [Native firmware](Pico2/firmware/GMIDI_PICO2/README.md) |
-| ESP32 RS232 | ESP32MID.CMD (build artifact) | [Independent ESP32 build and wiring](ESP32/README.md) |
+| ESP32 RS232 | [ESP32MID.CMD](ESP32/ESP32MID.CMD) | [Independent ESP32 build and wiring](ESP32/README.md) |
 
 Match host and firmware at 9600 or 19200 baud. Start at 9600. Never connect RS232 voltage directly to MCU GPIO. Verify CTS polarity and board wiring before use.
 
@@ -50,7 +50,7 @@ D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch head
 
 Copy original MID files to FreHD SD. Import the matching CMD in binary mode and run it under LDOS. Select a file; use the matching baud and CTS polarity. See [Nano controls](Nano/NANOMIDI.md), [Pico controls](Pico2/PICOFILE.md) and [ESP32 controls](ESP32/README.md). CLEAR returns to the file list during native playback; BREAK exits.
 
-Native Pico and ESP32 process SMF format 0/1, PPQN, up to 64 tracks and a target 256 KiB arena (ESP32 memory fit must be verified). Tempo, running-status input and selected SysEx supported. Complete file transfer precedes playback. Format 2, SMPTE and arbitrary SysEx unsupported. Nano and Mega use framed streaming. All platforms retain serial flow control and bounded cleanup. Dense MIDI remains limited by the DIN rate.
+Native Pico and ESP32 process SMF format 0/1, PPQN, up to 64 tracks and a target 256 KiB arena (ESP32 runtime allocation may be smaller). Tempo, running-status input and selected SysEx supported. Complete file transfer precedes playback. Format 2, SMPTE and arbitrary SysEx unsupported. Nano and Mega use framed streaming. All platforms retain serial flow control and bounded cleanup. Dense MIDI remains limited by the DIN rate.
 
 ## Builds and tests
 
