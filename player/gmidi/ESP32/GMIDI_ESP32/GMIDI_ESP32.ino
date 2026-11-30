@@ -33,7 +33,7 @@ static void silence(){
  Midi.flush();
  if(have&&ev.status==0xf0&&txPos)Midi.write(uint8_t(0xf7));
  for(unsigned ch=0;ch<16;++ch)for(uint8_t c:{uint8_t(120),uint8_t(64),uint8_t(66),uint8_t(67),uint8_t(123)}){
-  Midi.write(uint8_t(0xb0|ch));Midi.write(uint8_t(c));uart_putc_raw(uart1,0);}
+  midiOut.sendControlChange(c,0,ch+1);}
 }
 // Preserve terminal status for later host polling; stop even on cable loss.
 static void stopSong(uint8_t s){playing=false;upload.reset();if(clockStarted){Midi.write(uint8_t(0xfc));clockStarted=false;}silence();have=false;status=s;}
@@ -56,19 +56,19 @@ static void playback(){
  if(!have){int r=smf.next(ev);if(r<=0){stopSong(r==0?0x11:0x15);return;}
   have=true;txPos=0;}
  uint64_t now=time_us_64();
- if(!clockStarted){if(now+2000<startAt||!(Midi.availableForWrite() >= 127))return;Midi.write(uint8_t(0xfa));clockStarted=true;return;}
+ if(!clockStarted){if(now+2000<startAt||!(Midi.availableForWrite() >= 126))return;Midi.write(uint8_t(0xfa));clockStarted=true;return;}
  // Only insert realtime clock between complete MIDI messages; native DIN
  // serialization still limits dense passages. Fractional PPQN supported.
  if(!txPos&&nextPulse<=ev.tick*24){
   if(!songTime.advance(nextPulse)){stopSong(0x15);return;}
-  if(now<startAt||now-startAt<songTime.us||!(Midi.availableForWrite() >= 127))return;
+  if(now<startAt||now-startAt<songTime.us||!(Midi.availableForWrite() >= 126))return;
   Midi.write(uint8_t(0xf8));nextPulse+=smf.ppqn;return;
  }
  if(!songTime.advance(ev.tick*24)){stopSong(0x15);return;}
  if(now<startAt||now-startAt<songTime.us)return;
  if(ev.status==0xff){if(ev.meta==0x51)songTime.tempo=Smf::be(ev.body,3);have=false;return;}
  if(ev.status>=0xf0&&!allowed(ev)){have=false;return;}
- if(!(Midi.availableForWrite() >= 127))return;
+ if(!(Midi.availableForWrite() >= 126))return;
  uint8_t b=txPos==0?ev.status:ev.status<0xf0?(txPos==1?ev.a:ev.b):ev.body[txPos-1];
  Midi.write(uint8_t(b));++txPos;
  if(txPos==1+(ev.status<0xf0?ev.n:ev.len)){
