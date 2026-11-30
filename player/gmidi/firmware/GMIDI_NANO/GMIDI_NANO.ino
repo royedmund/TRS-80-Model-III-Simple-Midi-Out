@@ -1,4 +1,4 @@
-/* GMIDI Nano v0.7 — CTS-controlled framed transport only (MIT).
+/* GMIDI Nano v0.8 — CTS-controlled framed transport only (MIT).
  * Classic 5V ATmega328P, 16MHz. D10 NeoSWSerial RX, D11 unused,
  * D1 hardware MIDI TX 31250, D4 active-low RTS via MAX3232 T1IN.
  * HOST_BAUD=9600/19200; NANOMIDI.CMD modes 6/7/8/9.
@@ -119,6 +119,11 @@ static void commitFrame(){
  ++groups;if(finalFrame)state=DRAIN;
 }
 static bool resetRequested=false;
+// Reserve enough space for a maximum 127-byte frame and its marker.
+// Stop decoding at a record boundary, not just incoming UART traffic.
+static bool decoderBackpressure(){
+ return state==STREAM && !startPending && !lengthPending && !frameRemaining && !tempoBytes && groups && count>=256;
+}
 static void receive(uint8_t b,uint32_t now){
  // FE resets the private transport without changing receiver mapping.
  if(b==0xfe){resetRequested=true;return;}
@@ -235,7 +240,7 @@ void loop(){
  // RX has priority. Bounded 8-byte batches interleave a single nonblocking
  // output step. A 32-byte budget prevents backlog from starving MIDI OUT.
  uint8_t received=0;
- for(;received<32;){
+ for(;received<32 && !decoderBackpressure();){
   int b=rxRead();if(b<0)break;
   receive(uint8_t(b),micros());++received;
   if(resetRequested){PORTD|=_BV(PD4);resetTransport();updateFlow();return;}
