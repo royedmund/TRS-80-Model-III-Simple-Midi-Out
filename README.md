@@ -30,7 +30,7 @@ Match host and firmware at 9600 or 19200 baud. Start at 9600. Never connect RS23
 D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch headers from [GMIDI_NANO](Nano/firmware/GMIDI_NANO/). NeoSWSerial 3.0.5; optional MIDI Library 5.0.2 with USE_MIDI_LIBRARY. Baseline remains default until benchmarked.
 
 ### Mega 2560
-[Hardware UART firmware and schematic](Mega2560/): D19 RX1, D16 TX2, D22 RTS, 2048-byte FIFO. Reuses NANOMIDI framed protocol. No software serial. Experimental.
+[Hardware UART firmware and schematic](Mega2560/): D19 RX1, D16 TX2, D22 RTS, 4096-byte FIFO, 1024-byte interrupt-driven RX ring with UART error detection. Reuses NANOMIDI framed protocol. No software serial. Experimental.
 
 ### Pico 2 and MidiMuso
 ![Pico 2 breadboard](Pico2/hardware/pico2-bidirectional-breadboard.svg)

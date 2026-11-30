@@ -1,7 +1,7 @@
-/* GMIDI Mega2560 v0.1 — MIT, derived from own Nano framed protocol.
+/* GMIDI Mega2560 v0.2 — MIT, derived from own Nano framed protocol.
  * Serial1 RX D19, Serial2 TX D16, D22 active-low RTS via MAX3232.
  * Serial0 reserved for USB programming. No MIDI USB, no SoftwareSerial.
- * Compatible with NANOMIDI.CMD. 2048-byte playback FIFO.
+ * Compatible with NANOMIDI.CMD. 4096-byte playback FIFO.
  */
 #include <Arduino.h>
 #ifndef HOST_BAUD
@@ -17,22 +17,9 @@ static_assert(CLOCK_LEAD_US>=40000UL&&CLOCK_LEAD_US<=160000UL,"Choose 40-160 ms"
 #include "wired_midi.hpp"
 static WiredTransport transport(Serial2);
 static midi::MidiInterface<WiredTransport,WiredSettings> midiOut(transport);
-// Poll hardware UART1 in short bounded batches. Arduino AVR core RX ring
-// is enlarged to 256 bytes in the CI build; stock 64-byte ring also works.
+#include "host_rx.hpp"
 static constexpr uint8_t RTS_PIN=22;
-static void pauseHost(bool pause){digitalWrite(RTS_PIN,pause?HIGH:LOW);}
-static int rxRead(){return Serial1.read();}
-static void rxBegin(){Serial1.begin(HOST_BAUD);}
-static bool rxOverflow(){
- // Arduino HardwareSerial silently drops incoming bytes on full RX ring.
- // Treat a full ring as a transport fault; CTS thresholds prevent this in
- // normal operation. A full ring is not proof of a dropped byte.
- if(Serial1.available() < SERIAL_RX_BUFFER_SIZE-1)return false;
- pauseHost(true);
- while(Serial1.available())Serial1.read();
- return true;
-}
-constexpr uint16_t CAP=2048, MASK=CAP-1;
+constexpr uint16_t CAP=4096, MASK=CAP-1;
 uint8_t q[CAP];
 uint16_t head=0,tail=0,count=0,groups=0;
 uint32_t deadline=0,lastInput=0,period=40000;
@@ -110,7 +97,7 @@ static bool resetRequested=false;
 // Reserve enough space for a maximum 127-byte frame and its marker.
 // Stop decoding at a record boundary, not just incoming UART traffic.
 static bool decoderBackpressure(){
- return state==STREAM && !startPending && !lengthPending && !frameRemaining && !tempoBytes && groups && count>=1024;
+ return state==STREAM && !startPending && !lengthPending && !frameRemaining && !tempoBytes && groups && count>=2048;
 }
 static void receive(uint8_t b,uint32_t now){
  // FE resets the private transport without changing receiver mapping.
@@ -207,15 +194,17 @@ static void resetTransport(){
  clockTempo=500000;clockPhase=pulseNumerator=0;
  intervalStart=intervalLength=intervalNominal=pulseAt=0;
  period=40000;frac=0;deadline=lastInput=0;highWater=5;
- while(rxRead()>=0){}
- rxOverflow();
+ rxDiscard();
  state=IDLE;resetRequested=false;
 }
 static FlowGate gate;
 static void updateFlow(){
- const unsigned rx=Serial1.available();
- bool paused=gate.update(rx,count,groups,startPending||lengthPending||frameRemaining||tempoBytes,panic||terminateSx||resetRequested);
- pauseHost(paused);
+ // Sample occupancy and drive RTS atomically; never undo an ISR pause
+ // using a stale occupancy snapshot.
+ ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+  bool paused=gate.update(hostRx.used(),count,groups,startPending||lengthPending||frameRemaining||tempoBytes,panic||terminateSx||resetRequested||hostRx.fault);
+  pauseHost(paused);
+ }
 }
 void setup(){
  digitalWrite(RTS_PIN,HIGH);pinMode(RTS_PIN,OUTPUT); // not ready during initialization
@@ -233,7 +222,7 @@ void loop(){
   int b=rxRead();if(b<0)break;
   receive(uint8_t(b),micros());++received;
   if(resetRequested){pauseHost(true);resetTransport();updateFlow();return;}
-  // Reevaluate at record boundaries and every eight bytes. Hardware UART RX interrupt queues bytes; foreground drives RTS.
+  // Reevaluate at record boundaries and every eight bytes. The RX ISR independently pauses at high water.
   if(!(startPending||lengthPending||frameRemaining||tempoBytes)||(received&7)==0)updateFlow();
   if((received&7)==0){if(rxOverflow())fail();service(micros());}
  }
