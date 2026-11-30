@@ -32,6 +32,12 @@ D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch head
 ### Mega 2560
 [Hardware UART firmware and schematic](Mega2560/): D19 RX1, D16 TX2, D22 RTS, 4096-byte FIFO, 1024-byte interrupt-driven RX ring with UART error detection. Reuses NANOMIDI framed protocol. No software serial. Experimental.
 
+![Mega direct MIDI wiring](Mega2560/hardware/rs232-midi-direct.svg)
+
+![Mega breadboard layout](Mega2560/hardware/rs232-midi-breadboard.svg)
+
+[Wiring and breadboard hole table](Mega2560/hardware/wiring.md) · [Direct BOM](Mega2560/hardware/bom-direct.csv). D18 return path is for planned v0.3 CRC/ACK/retry; current v0.2 uses RX and CTS only.
+
 ### Pico 2 and MidiMuso
 ![Pico 2 breadboard](Pico2/hardware/pico2-bidirectional-breadboard.svg)
 

@@ -2,18 +2,15 @@
 
 Independent wired MIDI OUT prototype for TRS-80 Model III (LDOS/FreHD). Uses existing [NANOMIDI.CMD](../Nano/NANOMIDI.CMD) and its framed protocol; no changes to Nano/Pico/ESP32 firmware. Mega has 8 KiB SRAM and four hardware UARTs. The Mega is not a native SMF upload target: TRS-80 still parses/merges MIDI at 25/30 Hz. 4096-byte playback FIFO; dedicated USART1 RX ISR with 1024-byte ring, Arduino HardwareSerial UART2 TX. No NeoSWSerial, USB MIDI or wireless.
 
-![Mega 2560 wiring](hardware/rs232-midi-74hct244.svg)
+## Hardware — direct MIDI OUT (default prototype)
 
-[Bill of materials](hardware/bom.csv) · [Buffer pin table](../Shared/hardware/74hct244-midi-out.md).
+![Mega direct wiring](hardware/rs232-midi-direct.svg)
 
-| DB25 | MAX3232 module | Mega 2560 |
-|---|---|---|
-| 2 TXD | R1IN → R1OUT | D19 RX1 |
-| 5 CTS | T1OUT ← T1IN | D22 software RTS |
-| 7 GND | GND | GND |
-| — | VCC | 5 V (compatible module only) |
+![Mega breadboard layout](hardware/rs232-midi-breadboard.svg)
 
-D18 TX1 reserved/unconnected, DB25 pins 3/4 unused. Tie unused T2IN low if not terminated. D22 10k to 5 V; LOW ready, HIGH pause. D16 TX2 (31250 baud) to 74HCT244 pin 2; 10k pullup to 5 V. Pin 18 → 220 ohm → DIN5; +5 V → 220 ohm → DIN4; DIN2 source ground; DIN1/3 NC. HCT244 pins 1,10 ground; 19,20 +5 V; unused inputs 4,6,8,11,13,15,17 ground; unused outputs NC. 100 nF between 20/10. Prefer 74HCT125 or AHCT125 for new parts, but use stocked HCT244. USB powers board, no second supply/backfeed. Serial0 reserved for programming; never apply RS232 voltage to GPIO.
+[Complete wiring and breadboard hole table](hardware/wiring.md) · [Direct BOM](hardware/bom-direct.csv) · [Optional buffered schematic](hardware/rs232-midi-74hct244.svg) · [Buffered BOM](hardware/bom.csv).
+
+D19 RX1, D22 RTS and D16 TX2 are unchanged. The 5 V Mega can drive DIN MIDI directly through two 220 ohm resistors. D18 TX1 / MAX T2IN / DB25 pin 3 is required for planned v0.3 ACK/CRC/retry; current v0.2 firmware disables TX1. For v0.2 leave D18 disconnected and tie unused T2IN low. No MEGAMIDI.CMD yet. The optional 74HCT244 design remains available. Hardware not tested.
 
 ## Build
 

@@ -1,0 +1,9 @@
+Reference,Quantity,Part,Specification,Notes
+U1,1,Arduino Mega 2560,5 V ATmega2560,USB powered
+U2,1,MAX3232 module,5 V compatible both transmitters exposed,Onboard charge pump capacitors
+R1 R2,2,Resistor,220 ohm,DIN current loop
+R3,1,Resistor,10k ohm,RTS pullup
+R4,1,Resistor,10k ohm,Optional MIDI TX idle pullup
+J1,1,DB25 cable,RS232,Verify continuity
+J2,1,DIN-5 female,180 degree,Verify pins
+B1,1,Breadboard,30 columns,Offboard modules and jumpers
