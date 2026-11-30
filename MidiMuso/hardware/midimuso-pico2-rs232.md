@@ -81,3 +81,9 @@ Manufacturer PDF could not be fetched in this review; the supplied schematic scr
 ## Available-parts alternative: 74HCT244
 
 [74HCT244 wiring and schematic](../../Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Connect pin 18 to the existing selector common, not an additional DIN circuit. No firmware changes; hardware validation pending.
+
+## Complete 74HCT244 prototype circuit
+
+![MidiMuso + Pico 2 RS232 MIDI schematic](rs232-midi-74hct244.svg)
+
+[Full-size schematic](rs232-midi-74hct244.svg). Use the [shared DIP-20 pin table](../../Shared/hardware/74hct244-midi-out.md). The original 125 design is retained and preferred for new purchases. J16 open; USB VBUS only. Remove RX and both TX selector shunts; never drive the GPIO-side row with 5 V. No firmware changes.

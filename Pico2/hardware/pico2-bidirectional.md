@@ -39,3 +39,9 @@ References: [Pico 2 pinout](https://pip-assets.raspberrypi.com/categories/1005-r
 ## Available-parts alternative: 74HCT244
 
 [74HCT244 wiring and schematic](../../Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Retain the existing 220 ohm output resistors. No firmware changes; hardware validation pending.
+
+## Complete 74HCT244 prototype circuit
+
+![Raspberry Pi Pico 2 RS232 MIDI schematic](rs232-midi-74hct244.svg)
+
+[Full-size schematic](rs232-midi-74hct244.svg). Use the [shared DIP-20 pin table](../../Shared/hardware/74hct244-midi-out.md). The original 125 design is retained and preferred for new purchases. GP2 / DB25 pin 4 optional and unused by firmware. VBUS pin 40 = 5 V; 3V3 OUT pin 36 = 3.3 V. No firmware changes.

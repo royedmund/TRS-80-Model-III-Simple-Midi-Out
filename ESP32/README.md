@@ -7,3 +7,9 @@ Wiring: DB25 2 TXD -> RS232 receiver -> HOST_RX; DB25 3 RXD <- RS232 driver <- H
 ## Available-parts alternative: 74HCT244
 
 [74HCT244 wiring and schematic](../Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Retain the existing 220 ohm output resistors. No firmware changes; hardware validation pending.
+
+## Complete 74HCT244 prototype circuit
+
+![ESP32 RS232 RS232 MIDI schematic](hardware/rs232-midi-74hct244.svg)
+
+[Full-size schematic](hardware/rs232-midi-74hct244.svg). Use the [shared DIP-20 pin table](../Shared/hardware/74hct244-midi-out.md). The original 125 design is retained and preferred for new purchases. * GPIO routing and onboard transceiver channels provisional. Add external MAX3232 if return/CTS channels are unavailable. No firmware changes.

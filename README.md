@@ -60,3 +60,14 @@ MIT project. FreHD by Frédéric Vecoven ([source](https://github.com/fvecoven/F
 ## Available-parts alternative: 74HCT244
 
 [74HCT244 wiring and schematic](Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Retain the existing 220 ohm output resistors. No firmware changes; hardware validation pending.
+
+## Complete 74HCT244 circuit diagrams
+
+The available-parts prototype option is documented for every device. 74HCT125 and 74AHCT125 remain preferred for new purchases.
+
+- [Arduino Nano — complete schematic](Nano/hardware/rs232-midi-74hct244.svg)
+- [Raspberry Pi Pico 2 — complete schematic](Pico2/hardware/rs232-midi-74hct244.svg)
+- [MidiMuso + Pico 2 — complete schematic](MidiMuso/hardware/rs232-midi-74hct244.svg)
+- [ESP32 RS232 — complete schematic](ESP32/hardware/rs232-midi-74hct244.svg)
+
+[Common buffer pin table and component details](Shared/hardware/74hct244-midi-out.md). All diagrams are module-level schematics with logical pin numbers, not PCB layouts. Physical verification pending.
