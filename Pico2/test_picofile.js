@@ -50,11 +50,11 @@ function runSuite(demos){
  assert(r.output.length===9&&!r.opened&&r.consoleText.includes('STOPPED'),'BREAK while CTS blocked');checks++;
  return checks;
 }
-const source=fs.readFileSync(path.join(__dirname,'test_gmidi.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../Shared/test_gmidi.js'),'utf8');
 let body=source.slice(source.indexOf('const assert='),source.indexOf('function testSuite'));
 body=body.replace("if(p===0xea)return scenario?.uartFailOnClear","if(p===0xeb&&scenario?.nativePeer){assert(scenario.nativePeer.reply.length,'missing response');return scenario.nativePeer.reply.shift();}if(p===0xea&&scenario?.nativePeer)return 64+(scenario.nativePeer.reply.length?128:0);if(p===0xea)return scenario?.uartFailOnClear");
 body=body.replace("if(sym.flow_wait)assert(ctsLast,'TX while CTS blocked');output.push(v);","if(sym.flow_wait||scenario?.nativePeer)assert(ctsLast,'TX while CTS blocked');if(scenario?.nativePeer)scenario.nativePeer.tx(v);output.push(v);");
 body=body.replace("if(p===sym.flow_wait&&!scenario?.frozenCTS)","if(p===sym.poll_delay)m[0x4288]++;\n  if(p===sym.flow_wait&&!scenario?.frozenCTS)");
 const {cpu,assert,eq}=new Function('cmd','sym',body+'\nreturn {cpu,assert,eq};')(cmd,sym);
-const demos=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'].map(n=>[n,read('demos/'+n+'.MID')]);
+const demos=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'].map(n=>[n,read('../Shared/demos/'+n+'.MID')]);
 console.log('PASS '+runSuite(demos)+' native uploader cases');

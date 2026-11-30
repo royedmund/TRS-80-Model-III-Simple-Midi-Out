@@ -3,21 +3,23 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'player/gmidi/firmware/GMIDI_NANO/**'
-      - 'player/gmidi/firmware/nano-tests/**'
-      - 'player/gmidi/NANOMIDI.*'
-      - 'player/gmidi/GMIDI.ASM'
-      - 'player/gmidi/build*.py'
-      - 'player/gmidi/test*.js'
+      - 'Nano/firmware/GMIDI_NANO/**'
+      - 'Nano/firmware/nano-tests/**'
+      - 'Nano/NANOMIDI.*'
+      - 'Shared/GMIDI.ASM'
+      - 'Nano/build*.py'
+      - 'Shared/**'
+      - 'Nano/test*.js'
       - '.github/workflows/nano.yml'
   pull_request:
     paths:
-      - 'player/gmidi/firmware/GMIDI_NANO/**'
-      - 'player/gmidi/firmware/nano-tests/**'
-      - 'player/gmidi/NANOMIDI.*'
-      - 'player/gmidi/GMIDI.ASM'
-      - 'player/gmidi/build*.py'
-      - 'player/gmidi/test*.js'
+      - 'Nano/firmware/GMIDI_NANO/**'
+      - 'Nano/firmware/nano-tests/**'
+      - 'Nano/NANOMIDI.*'
+      - 'Shared/GMIDI.ASM'
+      - 'Nano/build*.py'
+      - 'Shared/**'
+      - 'Nano/test*.js'
       - '.github/workflows/nano.yml'
 permissions:
   contents: read
@@ -28,14 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Rebuild and test Z80
-        working-directory: player/gmidi
+        working-directory: Nano
         run: |
           python3 build_nano.py
           python3 build.py NANOMIDI
           git diff --exit-code -- NANOMIDI.ASM NANOMIDI.CMD NANOMIDI.MAP
           node test_nano.js
       - name: Test flow-control gate
-        working-directory: player/gmidi/firmware/nano-tests
+        working-directory: Nano/firmware/nano-tests
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra test_flow.cpp -o /tmp/nano-flow-test
           /tmp/nano-flow-test
@@ -46,7 +48,7 @@ jobs:
           arduino-cli core install arduino:avr@1.8.6
           arduino-cli lib install NeoSWSerial@3.0.5
       - name: Compile both baud profiles
-        working-directory: player/gmidi
+        working-directory: Nano
         run: |
           mkdir -p nano-dist
           for baud in 9600 19200; do
@@ -60,5 +62,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: NANOMIDI-CTS
-          path: player/gmidi/nano-dist/
+          path: Nano/nano-dist/
           if-no-files-found: error

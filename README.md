@@ -2,34 +2,42 @@
 
 Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1. Three independently maintained wired interfaces. USB power and programming only; MIDI output is DIN-5 at 31250 baud.
 
+## Device folders
+
+- [Nano](Nano/)
+- [Pico2](Pico2/)
+- [MidiMuso](MidiMuso/)
+- [ESP32](ESP32/)
+- [Shared](Shared/) — common source, tests and MIDI demos
+
 ## Choose your interface
 
 | Hardware | TRS-80 player | Firmware and installation |
 |---|---|---|
-| Arduino Nano ATmega328P | [NANOMIDI.CMD](player/gmidi/NANOMIDI.CMD) | [Nano CTS guide](player/gmidi/NANOMIDI.md) |
-| Pico 2 / MidiMuso | [PICOFILE.CMD](player/gmidi/PICOFILE.CMD) | [Native firmware](player/gmidi/firmware/GMIDI_PICO2/README.md) |
-| ESP32 RS232 | ESP32MID.CMD (build artifact) | [Independent ESP32 build and wiring](player/gmidi/ESP32/README.md) |
+| Arduino Nano ATmega328P | [NANOMIDI.CMD](Nano/NANOMIDI.CMD) | [Nano CTS guide](Nano/NANOMIDI.md) |
+| Pico 2 / MidiMuso | [PICOFILE.CMD](Pico2/PICOFILE.CMD) | [Native firmware](Pico2/firmware/GMIDI_PICO2/README.md) |
+| ESP32 RS232 | ESP32MID.CMD (build artifact) | [Independent ESP32 build and wiring](ESP32/README.md) |
 
 Match host and firmware at 9600 or 19200 baud. Start at 9600. Never connect RS232 voltage directly to MCU GPIO. Verify CTS polarity and board wiring before use.
 
 ## Hardware
 
 ### Nano
-![Nano CTS schematic](hardware/nano-rs232-cts.svg)
+![Nano CTS schematic](Nano/hardware/nano-rs232-cts.svg)
 
-D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch headers from [GMIDI_NANO](player/gmidi/firmware/GMIDI_NANO/). NeoSWSerial 3.0.5; optional MIDI Library 5.0.2 with USE_MIDI_LIBRARY. Baseline remains default until benchmarked.
+D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch headers from [GMIDI_NANO](Nano/firmware/GMIDI_NANO/). NeoSWSerial 3.0.5; optional MIDI Library 5.0.2 with USE_MIDI_LIBRARY. Baseline remains default until benchmarked.
 
 ### Pico 2 and MidiMuso
-![Pico 2 breadboard](hardware/pico2-bidirectional-breadboard.svg)
+![Pico 2 breadboard](Pico2/hardware/pico2-bidirectional-breadboard.svg)
 
-[Pico 2 wiring](hardware/pico2-bidirectional.md) · [BOM](hardware/pico2-bom.csv) · [MidiMuso wiring](hardware/midimuso-pico2-rs232.md) · [MidiMuso BOM](hardware/midimuso-pico2-bom.csv). MidiMuso board: [supplier](https://www.tindie.com/products/Robertron2084/pico-midi/). Existing Pico firmware and supported burst implementation unchanged.
+[Pico 2 wiring](Pico2/hardware/pico2-bidirectional.md) · [BOM](Pico2/hardware/pico2-bom.csv) · [MidiMuso wiring](MidiMuso/hardware/midimuso-pico2-rs232.md) · [MidiMuso BOM](MidiMuso/hardware/midimuso-pico2-bom.csv). MidiMuso board: [supplier](https://www.tindie.com/products/Robertron2084/pico-midi/). Existing Pico firmware and supported burst implementation unchanged.
 
 ### ESP32
-[ESP32 firmware, GPIO configuration and wiring](player/gmidi/ESP32/). Original ESP32 example pin assignments require verification against the actual RS232 board. Use a 5 V 74HCT125 MIDI output buffer with two 220 ohm resistors. Native file upload, independent A6 handshake, CRC and status replies. Experimental.
+[ESP32 firmware, GPIO configuration and wiring](ESP32/). Original ESP32 example pin assignments require verification against the actual RS232 board. Use a 5 V 74HCT125 MIDI output buffer with two 220 ohm resistors. Native file upload, independent A6 handshake, CRC and status replies. Experimental.
 
 ## Playback
 
-Copy original MID files to FreHD SD. Import the matching CMD in binary mode and run it under LDOS. Select a file; use the matching baud and CTS polarity. See [Nano controls](player/gmidi/NANOMIDI.md), [Pico controls](player/gmidi/PICOFILE.md) and [ESP32 controls](player/gmidi/ESP32/README.md). CLEAR returns to the file list during native playback; BREAK exits.
+Copy original MID files to FreHD SD. Import the matching CMD in binary mode and run it under LDOS. Select a file; use the matching baud and CTS polarity. See [Nano controls](Nano/NANOMIDI.md), [Pico controls](Pico2/PICOFILE.md) and [ESP32 controls](ESP32/README.md). CLEAR returns to the file list during native playback; BREAK exits.
 
 Native Pico and ESP32 process SMF format 0/1, PPQN, up to 64 tracks and a target 256 KiB arena (ESP32 memory fit must be verified). Tempo, running-status input and selected SysEx supported. Complete file transfer precedes playback. Format 2, SMPTE and arbitrary SysEx unsupported. Nano uses framed streaming. All platforms retain serial flow control and bounded cleanup. Dense MIDI remains limited by the DIN rate.
 
@@ -39,11 +47,11 @@ Native Pico and ESP32 process SMF format 0/1, PPQN, up to 64 tracks and a target
 - [Pico build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/pico2.yml)
 - [ESP32 and Nano library comparison](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/wired-midi-library.yml)
 
-ESP32: run python3 build.py ESP32MID in player/gmidi/ESP32; Arduino ESP32 core 3.0.7 and MIDI Library 5.0.2. CI packages CMD and both baud firmware profiles. Check workflow result before using binaries. ESP32 compilation and physical playback not yet verified. Existing Pico build/test history is recorded in its guide.
+ESP32: run python3 build.py ESP32MID in ESP32; Arduino ESP32 core 3.0.7 and MIDI Library 5.0.2. CI packages CMD and both baud firmware profiles. Check workflow result before using binaries. ESP32 compilation and physical playback not yet verified. Existing Pico build/test history is recorded in its guide.
 
 ## Test MIDI files
 
-[GM1 format 0](player/gmidi/demos/GM1FMT0.MID) · [GM1 format 1](player/gmidi/demos/GM1FMT1.MID) · [GM2 format 0](player/gmidi/demos/GM2FMT0.MID) · [GM2 format 1](player/gmidi/demos/GM2FMT1.MID). Use GM1 for Roland SC-55.
+[GM1 format 0](Shared/demos/GM1FMT0.MID) · [GM1 format 1](Shared/demos/GM1FMT1.MID) · [GM2 format 0](Shared/demos/GM2FMT0.MID) · [GM2 format 1](Shared/demos/GM2FMT1.MID). Use GM1 for Roland SC-55.
 
 ## Credits
 

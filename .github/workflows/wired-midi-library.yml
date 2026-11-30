@@ -18,7 +18,7 @@ jobs:
             for mode in baseline library; do
               flags="-DHOST_BAUD=${baud}UL"
               if [ "$mode" = library ]; then flags="$flags -DUSE_MIDI_LIBRARY"; fi
-              arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 --build-property "compiler.cpp.extra_flags=$flags" --output-dir "/tmp/nano-$baud-$mode" player/gmidi/firmware/GMIDI_NANO
+              arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 --build-property "compiler.cpp.extra_flags=$flags" --output-dir "/tmp/nano-$baud-$mode" Nano/firmware/GMIDI_NANO
             done
           done
   esp32:
@@ -31,7 +31,7 @@ jobs:
           arduino-cli core install esp32:esp32@3.0.7 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli lib install "MIDI Library@5.0.2"
       - run: |
-          cd player/gmidi/ESP32
+          cd ESP32
           python3 build.py ESP32MID
           for baud in 9600 19200; do
             arduino-cli compile --fqbn esp32:esp32:esp32 --build-property "compiler.cpp.extra_flags=-DHOST_BAUD=$baud" --output-dir "dist/$baud" GMIDI_ESP32
@@ -40,4 +40,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ESP32MID-experimental
-          path: player/gmidi/ESP32/dist/
+          path: ESP32/dist/

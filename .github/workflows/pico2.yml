@@ -3,22 +3,24 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'player/gmidi/firmware/GMIDI_PICO2/**'
+      - 'Pico2/firmware/GMIDI_PICO2/**'
       - '.github/workflows/pico2.yml'
-      - 'player/gmidi/GMIDI.ASM'
-      - 'player/gmidi/PICOMIDI.*'
-      - 'player/gmidi/PICOFILE.*'
-      - 'player/gmidi/build*.py'
-      - 'player/gmidi/test*.js'
+      - 'Shared/GMIDI.ASM'
+      - 'Pico2/PICOMIDI.*'
+      - 'Pico2/PICOFILE.*'
+      - 'Pico2/build*.py'
+      - 'Shared/**'
+      - 'Pico2/test*.js'
   pull_request:
     paths:
-      - 'player/gmidi/firmware/GMIDI_PICO2/**'
+      - 'Pico2/firmware/GMIDI_PICO2/**'
       - '.github/workflows/pico2.yml'
-      - 'player/gmidi/GMIDI.ASM'
-      - 'player/gmidi/PICOMIDI.*'
-      - 'player/gmidi/PICOFILE.*'
-      - 'player/gmidi/build*.py'
-      - 'player/gmidi/test*.js'
+      - 'Shared/GMIDI.ASM'
+      - 'Pico2/PICOMIDI.*'
+      - 'Pico2/PICOFILE.*'
+      - 'Pico2/build*.py'
+      - 'Shared/**'
+      - 'Pico2/test*.js'
 permissions:
   contents: read
 jobs:
@@ -34,30 +36,30 @@ jobs:
       - name: Get official Pico SDK 2.2.0
         run: git clone --depth 1 --branch 2.2.0 --recurse-submodules --shallow-submodules https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
       - name: Test transport on host
-        working-directory: player/gmidi/firmware/GMIDI_PICO2
+        working-directory: Pico2/firmware/GMIDI_PICO2
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra test_engine.cpp -o engine-test
           ./engine-test
           g++ -std=c++17 -O2 -Wall -Wextra test_native.cpp -o test-native
           ./test-native
       - name: Rebuild and validate Z80 players
-        working-directory: player/gmidi
+        working-directory: Pico2
         run: |
-          python3 build.py
+          (cd ../Shared && python3 build.py)
           python3 build_pico.py
           python3 build.py PICOMIDI
           python3 build.py PICOFILE
-          git diff --exit-code -- GMIDI.CMD GMIDI.MAP PICOMIDI.ASM PICOMIDI.CMD PICOMIDI.MAP PICOFILE.CMD PICOFILE.MAP
-          node test_gmidi.js
+          git diff --exit-code -- ../Shared/GMIDI.CMD ../Shared/GMIDI.MAP PICOMIDI.ASM PICOMIDI.CMD PICOMIDI.MAP PICOFILE.CMD PICOFILE.MAP
+          node ../Shared/test_gmidi.js
           node test_pico.js
           node test_picofile.js
       - name: Cross-compile four profiles
-        working-directory: player/gmidi/firmware/GMIDI_PICO2
+        working-directory: Pico2/firmware/GMIDI_PICO2
         run: |
           cmake -S . -B build -G Ninja -DPICO_BOARD=pico2 -DPICO_SDK_PATH="$RUNNER_TEMP/pico-sdk" -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel 2
       - name: Check UF2 structure and checksums
-        working-directory: player/gmidi/firmware/GMIDI_PICO2
+        working-directory: Pico2/firmware/GMIDI_PICO2
         run: |
           mkdir -p dist
           cp build/gmidi_pico2_9600.uf2 build/gmidi_pico2_19200.uf2 build/picomidi_native_9600.uf2 build/picomidi_native_19200.uf2 dist/
@@ -96,5 +98,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: GMIDI-Pico2-UF2
-          path: player/gmidi/firmware/GMIDI_PICO2/dist/
+          path: Pico2/firmware/GMIDI_PICO2/dist/
           if-no-files-found: error

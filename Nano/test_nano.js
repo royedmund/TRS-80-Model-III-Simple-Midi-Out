@@ -2,8 +2,8 @@
 const fs=require('fs'),path=require('path');
 const read=n=>Array.from(fs.readFileSync(path.join(__dirname,n)));
 const map=n=>Object.fromEntries(fs.readFileSync(path.join(__dirname,n),'utf8').trim().split('\n').map(l=>{let [v,k]=l.split(' ');return[k,parseInt(v,16)]}));
-const cmd=read('NANOMIDI.CMD'),sym=map('NANOMIDI.MAP'),baseline=read('GMIDI.CMD'),baseSym=map('GMIDI.MAP');
-const source=fs.readFileSync(path.join(__dirname,'test_gmidi.js'),'utf8');
+const cmd=read('NANOMIDI.CMD'),sym=map('NANOMIDI.MAP'),baseline=read('../Shared/GMIDI.CMD'),baseSym=map('../Shared/GMIDI.MAP');
+const source=fs.readFileSync(path.join(__dirname,'../Shared/test_gmidi.js'),'utf8');
 const {cpu,assert,eq}=new Function('cmd','sym',source.slice(source.indexOf('const assert='),source.indexOf('function testSuite'))+'\nreturn {cpu,assert,eq};')(cmd,sym);
 function suite(demos){
  let cases=0,stats=[];
@@ -27,5 +27,5 @@ function suite(demos){
  r=cpu(mid,'6',-1,{keys:[50,0,13,51,0,13,1],clear:[6]});assert(r.paths.length===3&&r.closed===2&&r.output.filter(b=>b===254).length===3,'CLEAR restart');cases++;
  return {cases,stats};
 }
-const demos=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'].map(n=>[n,read('demos/'+n+'.MID')]);
+const demos=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'].map(n=>[n,read('../Shared/demos/'+n+'.MID')]);
 console.log(JSON.stringify(suite(demos)));

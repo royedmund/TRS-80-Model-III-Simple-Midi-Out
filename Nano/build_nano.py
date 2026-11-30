@@ -2,7 +2,7 @@
 """Generate CTS-only Nano player from frozen-compatible GMIDI source."""
 from pathlib import Path
 root=Path(__file__).resolve().parent
-source=(root/'GMIDI.ASM').read_text(encoding='utf-8')
+source=(root.parent / 'Shared' / 'GMIDI.ASM').read_text(encoding='utf-8')
 changes=[
     ("; GMIDI v0.9 - universal MIDI 1.0 player for Model III RS-232.", "; NANOMIDI v1.0 - framed Nano playback with CTS flow control."),
     ("ld a,50\nld (dash_mode),a", "ld a,54\nld (dash_mode),a"),

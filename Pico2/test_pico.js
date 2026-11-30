@@ -2,8 +2,8 @@
 const fs=require('fs'),path=require('path');
 const read=n=>Array.from(fs.readFileSync(path.join(__dirname,n)));
 const map=n=>Object.fromEntries(fs.readFileSync(path.join(__dirname,n),'utf8').trim().split('\n').map(l=>{let [v,k]=l.split(' ');return[k,parseInt(v,16)]}));
-const cmd=read('PICOMIDI.CMD'),sym=map('PICOMIDI.MAP'),baseline=read('GMIDI.CMD'),baseSym=map('GMIDI.MAP');
-const source=fs.readFileSync(path.join(__dirname,'test_gmidi.js'),'utf8');
+const cmd=read('PICOMIDI.CMD'),sym=map('PICOMIDI.MAP'),baseline=read('../Shared/GMIDI.CMD'),baseSym=map('../Shared/GMIDI.MAP');
+const source=fs.readFileSync(path.join(__dirname,'../Shared/test_gmidi.js'),'utf8');
 const {cpu,assert,eq}=new Function('cmd','sym',source.slice(source.indexOf('const assert='),source.indexOf('function testSuite'))+'\nreturn {cpu,assert,eq};')(cmd,sym);
 function expand(wire,rate){
  assert(eq(wire.slice(0,3),[254,246,rate+64]),'Pico start');let out=[254,246,rate],runs=0;
@@ -55,6 +55,6 @@ function suite(demos){
  assert(cancelled.output.at(-1)===254&&!cancelled.opened&&cancelled.sp===0xf000,'CLEAR during CTS wait');
  return result;
 }
-const demos=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'].map(n=>[n,read('demos/'+n+'.MID')]);
+const demos=['GM1FMT0','GM1FMT1','GM2FMT0','GM2FMT1'].map(n=>[n,read('../Shared/demos/'+n+'.MID')]);
 for(const r of suite(demos))console.log(JSON.stringify(r));
 console.log('PASS 36 Pico checks (30 prior plus six flow-control cases)');

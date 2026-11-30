@@ -4,7 +4,7 @@ Each exact anchor is checked; regenerate and test after changing base source.
 """
 from pathlib import Path
 root = Path(__file__).resolve().parent
-source = (root / 'GMIDI.ASM').read_text(encoding='utf-8')
+source = (root.parent / 'Shared' / 'GMIDI.ASM').read_text(encoding='utf-8')
 changes = [
     ("; GMIDI v0.9 - universal MIDI 1.0 player for Model III RS-232.", "; PICOMIDI v1.0 - Pico 2 burst transport, derived from GMIDI v0.9."),
     ("ld a,50\nld (dash_mode),a", "ld a,54\nld (dash_mode),a"),
