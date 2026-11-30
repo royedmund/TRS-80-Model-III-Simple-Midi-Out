@@ -58,7 +58,7 @@ The schematic appears to show R5=1k from VBUS and R6=2k to ground on the 4N35 co
 
 ## 4. Firmware and first test
 
-Use the existing [PICOFILE.CMD v2.1](../player/gmidi/PICOFILE.CMD) and picomidi_native_9600.uf2 from the [successful firmware build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269837541/artifacts/15313383916). No new firmware targets required.
+Use the existing [PICOFILE.CMD v2.1](../../Pico2/PICOFILE.CMD) and picomidi_native_9600.uf2 from the [successful firmware build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/runs/46269837541/artifacts/15313383916). No new firmware targets required.
 
 1. With USB disconnected, remove selector shunts and verify connections and absence of shorts (especially 5V to 3V3). Check actual breakout direction and ground.
 2. Flash the native 9600 UF2 via BOOTSEL, then power via USB only; verify 3V3 and VBUS and that GP3 holds host paused during reset. Measure AHCT output idle high; check each common is isolated from Pico GPIO.
@@ -74,6 +74,6 @@ Use the existing [PICOFILE.CMD v2.1](../player/gmidi/PICOFILE.CMD) and picomidi_
 - [TI SN74AHCT125 datasheet](https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf)
 - [TI MAX3232](https://www.ti.com/product/MAX3232)
 - [Pico 2 documentation](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html)
-- [Existing breadboard implementation](pico2-bidirectional.md) and [native firmware guide](../player/gmidi/firmware/GMIDI_PICO2/README.md)
+- [Existing breadboard implementation](../../Pico2/hardware/pico2-bidirectional.md) and [native firmware guide](../../Pico2/firmware/GMIDI_PICO2/README.md)
 
 Manufacturer PDF could not be fetched in this review; the supplied schematic screenshot and jumper table were used. Confirm against a full-resolution schematic and the actual PCB before assembly.

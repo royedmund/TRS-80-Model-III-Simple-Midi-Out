@@ -1,6 +1,6 @@
 # Pico 2 bidirectional RS-232 MIDI OUT prototype
 
-Use a 3.3 V-compatible MAX3232 module exposing both drivers and receivers. This is the current design for PICOFILE v2.1 and PICOMIDI v1.1. See the [updated BOM](pico2-bom.csv) and [matching firmware profiles](../player/gmidi/firmware/GMIDI_PICO2/README.md). The original 74AHCT125 MIDI output driver is retained. USB powers the Pico and both voltage rails.
+Use a 3.3 V-compatible MAX3232 module exposing both drivers and receivers. This is the current design for PICOFILE v2.1 and PICOMIDI v1.1. See the [updated BOM](pico2-bom.csv) and [matching firmware profiles](../firmware/GMIDI_PICO2/README.md). The original 74AHCT125 MIDI output driver is retained. USB powers the Pico and both voltage rails.
 
 ![Breadboard placement and connections](pico2-bidirectional-breadboard.svg)
 

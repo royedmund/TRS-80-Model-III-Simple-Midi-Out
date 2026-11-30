@@ -1,6 +1,6 @@
 # GMIDI v0.9 — retained Nano-compatible player
 
-Legacy documentation only. For current Nano hardware see [NANOMIDI v1.0 and firmware v0.6](NANOMIDI.md). For new hardware use [PICOFILE and the bidirectional Pico 2 wiring](../../README.md).
+Legacy documentation only. For current Nano hardware see [NANOMIDI v1.0 and firmware v0.6](../Nano/NANOMIDI.md). For new hardware use [PICOFILE and the bidirectional Pico 2 wiring](../../README.md).
 
 ## Interface previews
 
@@ -8,9 +8,9 @@ The following green-monochrome 64 × 16 screen illustrations are based on GMIDI 
 
 | FreHD file browser | Format 1 conversion |
 | --- | --- |
-| ![File browser](../../assets/interface/file-browser.svg) | ![Conversion prompt](../../assets/interface/format1-conversion.svg) |
+| ![File browser](assets/interface/file-browser.svg) | ![Conversion prompt](assets/interface/format1-conversion.svg) |
 | **Playback settings** | **16-channel playback dashboard** |
-| ![Playback settings](../../assets/interface/playback-options.svg) | ![Playback dashboard](../../assets/interface/playback-dashboard.svg) |
+| ![Playback settings](assets/interface/playback-options.svg) | ![Playback dashboard](assets/interface/playback-dashboard.svg) |
 
 Select a MIDI file using 1–9. For Format 1, ENTER/A attempts RAM conversion; S creates a new SD output after confirmation. At the playback settings prompt, ENTER repeats the selected mode. CLEAR during playback returns to the directory, and BREAK exits to LDOS.
 
@@ -20,7 +20,7 @@ Select a MIDI file using 1–9. For Format 1, ENTER/A attempts RAM conversion; S
 
 ## Legacy hardware — original Nano
 
-![RS-232 MIDI OUT prototype](../../hardware/minimal-midi-out.svg)
+![RS-232 MIDI OUT prototype](hardware/minimal-midi-out.svg)
 
 TRS-80 DB25 TX pin 2 to MAX3232 R1IN; pin 7 signal ground. R1OUT to Nano D10; Nano D1 hardware TX at 31250 baud to MIDI OUT via 220 ohm to DIN pin 5, +5 V via 220 ohm to pin 4, output ground to pin 2. Pins 1/3 unconnected. Verify connector numbering and module voltage ratings; never feed RS-232 voltage directly into Nano. Prototype direct TX driver, not electrically certified. No MIDI IN. Disconnect MIDI during firmware upload.
 

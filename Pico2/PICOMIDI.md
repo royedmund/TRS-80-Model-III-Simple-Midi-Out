@@ -1,6 +1,6 @@
 # PICOMIDI v1.1 — Pico 2 burst player (experimental)
 
-Native Z80 LDOS player for TRS-80 Model III / FreHD, using Pico bridge v1.2. [Download PICOMIDI.CMD](PICOMIDI.CMD) (10,750 bytes, 6000h–8951h, entry 6000h, RAM arena 8952h). Import as PICOMIDI/CMD, run PICOMIDI. Existing [GMIDI.CMD v0.9](GMIDI.CMD) and Nano v0.5 are retained byte-for-byte.
+Native Z80 LDOS player for TRS-80 Model III / FreHD, using Pico bridge v1.2. [Download PICOMIDI.CMD](PICOMIDI.CMD) (10,750 bytes, 6000h–8951h, entry 6000h, RAM arena 8952h). Import as PICOMIDI/CMD, run PICOMIDI. Existing [GMIDI.CMD v0.9](../Shared/GMIDI.CMD) and Nano v0.5 are retained byte-for-byte.
 
 ## Operation
 
@@ -19,7 +19,7 @@ Match the actual LDOS clock and the Pico UF2 baud profile. Only use PICOMIDI wit
 
 The original F6 start command is followed by 59h (25 Hz) or 5Eh (30 Hz) to distinguish the new protocol. F4 + count 1–8 represents that many empty normal timing frames. A burst consists of one nonempty F2 group plus up to seven silent groups, or up to eight silent groups if no music is pending. F1 tempo, F2/F3 frame and final frame, FC abort, FE reset unchanged. The Pico expands runs into internal F8 timing markers only after validating the count and queue capacity. Incomplete run commands do not commit groups, and invalid counts fail closed. Standard start 19h/1Eh remains supported by v1.2, F4 run is not accepted in standard framed mode.
 
-Z80 still parses SMF events, merges Format 1 as needed and computes LDOS timing. It sends each bounded burst before waiting for the corresponding local clock intervals, maintaining keyboard polling and dashboard refreshes. Up to eight nominal intervals (320 ms at 25 Hz, about 267 ms at 30 Hz) can be sent ahead, not an entire unpaced file. The Pico's 4095-usable-byte receive ring and 16 KiB playback FIFO absorb bursts; generated MIDI Clock and scheduled output run on RP2350 hardware UARTs. Default initial lead 80 ms retained. Burst high-water threshold 12, and no low-water +200 µs slew. Standard GMIDI scheduling remains unchanged. Absolute timing still depends on physical clocks, UART bandwidth and queue behavior. CTS wiring is required; see [current hardware](../../hardware/pico2-bidirectional.md). No MIDI IN, no change to 127-byte maximum musical frame payload, no increase in physical baud ceiling or reduction in 25/30 Hz musical event quantisation.
+Z80 still parses SMF events, merges Format 1 as needed and computes LDOS timing. It sends each bounded burst before waiting for the corresponding local clock intervals, maintaining keyboard polling and dashboard refreshes. Up to eight nominal intervals (320 ms at 25 Hz, about 267 ms at 30 Hz) can be sent ahead, not an entire unpaced file. The Pico's 4095-usable-byte receive ring and 16 KiB playback FIFO absorb bursts; generated MIDI Clock and scheduled output run on RP2350 hardware UARTs. Default initial lead 80 ms retained. Burst high-water threshold 12, and no low-water +200 µs slew. Standard GMIDI scheduling remains unchanged. Absolute timing still depends on physical clocks, UART bandwidth and queue behavior. CTS wiring is required; see [current hardware](hardware/pico2-bidirectional.md). No MIDI IN, no change to 127-byte maximum musical frame payload, no increase in physical baud ceiling or reduction in 25/30 Hz musical event quantisation.
 
 ## Measured software results
 

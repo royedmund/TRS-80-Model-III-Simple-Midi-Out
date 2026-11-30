@@ -1,6 +1,6 @@
 # PICOFILE v2.1 — native-file player (experimental)
 
-[Download PICOFILE.CMD](PICOFILE.CMD) (3089 bytes, 6000h–6BDCh, entry 6000h). Import as PICOFILE/CMD in binary mode. Requires picomidi_native_9600.uf2 or picomidi_native_19200.uf2 and [CTS + return-data wiring](../../hardware/pico2-bidirectional.md). Legacy GMIDI and burst PICOMIDI remain available.
+[Download PICOFILE.CMD](PICOFILE.CMD) (3089 bytes, 6000h–6BDCh, entry 6000h). Import as PICOFILE/CMD in binary mode. Requires picomidi_native_9600.uf2 or picomidi_native_19200.uf2 and [CTS + return-data wiring](hardware/pico2-bidirectional.md). Legacy GMIDI and burst PICOMIDI remain available.
 
 Original SMF uploaded from FreHD into 256 KiB Pico SRAM. Pico validates and merges up to 64 tracks on the fly (Format 0/1, PPQN, four-byte VLQs, independent running status, tempo changes, rational microsecond scheduling). No Z80 MIDI parsing, no temporary SD file, no LDOS 25/30Hz musical quantisation. Trailing zero padding accepted. Format 2, SMPTE division, arbitrary extra chunks and files over 256 KiB rejected. Complete GM1/GM2/Off, broadcast master volume/fine tuning and restricted GS DT1 SysEx pass; others skipped. GM reset adds 50 ms guard. 24 PPQN MIDI Clock generated locally. Explicit channel status bytes; DIN rate still limits dense events. Stop/EOF silences all channels and may cut tails.
 

@@ -6,7 +6,7 @@ The current Nano implementation is a dedicated, framed-only player for the TRS-8
 
 ## Hardware
 
-![Arduino Nano RS-232 CTS wiring](../../hardware/nano-rs232-cts.svg)
+![Arduino Nano RS-232 CTS wiring](hardware/nano-rs232-cts.svg)
 
 Use the wiring table below as the authoritative pin list. Verify the actual MAX3232 breakout pin labels; its unused T2IN must be tied to a valid logic level if not already terminated on the module. See the [MAX3232 datasheet](https://www.ti.com/lit/ds/symlink/max3232.pdf).
 
@@ -26,7 +26,7 @@ Nano D1 hardware TX at 31250 baud, through 220 ohms to MIDI DIN pin 5; +5 V via 
 
 ## Playback
 
-Import NANOMIDI.CMD as NANOMIDI/CMD and run NANOMIDI. Select a file from the FreHD browser. ENTER remembers the mode (initial 6). F/G/H select file-controlled/GM1/GM2 initialisation. P toggles CTS polarity. Select 6/7 for 9600 at 25/30 Hz, or 8/9 for 19200 at 25/30 Hz; choose correct LDOS tick rate and matching firmware. CLEAR returns to current directory; BREAK exits; natural EOF returns to list. Format 0 streaming and Format 1 RAM/SD conversion, dashboard and validated SysEx support are preserved (see [file limits](GMIDI-LEGACY.md#file-handling-and-limitations)). Frame payload max 127 bytes. No native SMF upload on Nano, no CRC or return-data channel. Use PICOFILE for native file processing.
+Import NANOMIDI.CMD as NANOMIDI/CMD and run NANOMIDI. Select a file from the FreHD browser. ENTER remembers the mode (initial 6). F/G/H select file-controlled/GM1/GM2 initialisation. P toggles CTS polarity. Select 6/7 for 9600 at 25/30 Hz, or 8/9 for 19200 at 25/30 Hz; choose correct LDOS tick rate and matching firmware. CLEAR returns to current directory; BREAK exits; natural EOF returns to list. Format 0 streaming and Format 1 RAM/SD conversion, dashboard and validated SysEx support are preserved (see [file limits](../Shared/GMIDI-LEGACY.md#file-handling-and-limitations)). Frame payload max 127 bytes. No native SMF upload on Nano, no CRC or return-data channel. Use PICOFILE for native file processing.
 
 ## Flow control and cleanup
 
