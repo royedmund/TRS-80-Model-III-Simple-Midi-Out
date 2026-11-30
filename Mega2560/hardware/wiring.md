@@ -18,6 +18,17 @@ Direct 5 V UART MIDI OUT is the minimal prototype. A buffer is optional for prot
 
 For v0.2 disconnect D18 from T2IN and tie T2IN low if module does not already terminate it. DB25 pin 4 unused. Use a MAX3232 module exposing both drivers; check real module labels and DB25 adapter continuity. Never connect RS232 voltage to Mega GPIO. D22 has 10k pull-up to +5 V; high pauses, low ready.
 
+## Resistor connection schedule
+
+| Ref | Value | Lead 1 | Lead 2 |
+|---|---|---|---|
+| R1 | 220 Ω | +5 V rail, column 25 | a25 (DIN4 via b25) |
+| R2 | 220 Ω | e17 (D16 via d17) | e21 (DIN5 via d21) |
+| R3 | 10 kΩ | +5 V rail, column 13 | a13 (D22 via c13) |
+| R4 | 10 kΩ optional for direct output | +5 V rail, column 17 | a17 (D16 via d17) |
+
+Resistors are non-polarised. Each body bridges two different nets; never insert both leads into the same connected terminal strip. For buffered output R2 goes from buffer pin 18 to DIN5 instead; R4 pulls up buffer input. The separate schematic uses named power nets and explicit junction dots.
+
 ## Breadboard hole table
 
 Standard 30-column board, upper a–e terminal groups each column internally connected. Use only the top +5 V/GND rails; verify no split rails. Mega, transceiver and DIN socket are off-board, connected by jumpers.

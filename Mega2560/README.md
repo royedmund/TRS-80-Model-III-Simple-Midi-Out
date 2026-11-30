@@ -10,7 +10,7 @@ Independent wired MIDI OUT prototype for TRS-80 Model III (LDOS/FreHD). Uses exi
 
 [Complete wiring and breadboard hole table](hardware/wiring.md) · [Direct BOM](hardware/bom-direct.csv) · [Optional buffered schematic](hardware/rs232-midi-74hct244.svg) · [Buffered BOM](hardware/bom.csv).
 
-D19 RX1, D22 RTS and D16 TX2 are unchanged. The 5 V Mega can drive DIN MIDI directly through two 220 ohm resistors. D18 TX1 / MAX T2IN / DB25 pin 3 is required for planned v0.3 ACK/CRC/retry; current v0.2 firmware disables TX1. For v0.2 leave D18 disconnected and tie unused T2IN low. No MEGAMIDI.CMD yet. The optional 74HCT244 design remains available. Hardware not tested.
+D19 RX1, D22 RTS and D16 TX2 are unchanged. The 5 V Mega can drive DIN MIDI directly through two 220 ohm resistors. D18 TX1 / MAX T2IN / DB25 pin 3 is required for planned v0.3 ACK/CRC/retry; current v0.2 firmware disables TX1. For v0.2 leave D18 disconnected and tie unused T2IN low. No MEGAMIDI.CMD yet. The optional 74HCT244 design remains available. Hardware not tested. The revised diagrams use isolated resistor bodies, labelled lead holes and a separate pull-up section; the wiring guide is authoritative.
 
 ## Build
 
