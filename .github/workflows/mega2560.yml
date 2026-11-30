@@ -1,0 +1,43 @@
+name: Build Mega2560 wired MIDI
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Mega2560/**'
+      - 'Nano/NANOMIDI.CMD'
+      - '.github/workflows/mega2560.yml'
+  pull_request:
+    paths:
+      - 'Mega2560/**'
+      - 'Nano/NANOMIDI.CMD'
+      - '.github/workflows/mega2560.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for size in 64 256; do
+            g++ -std=c++11 -Wall -Wextra -DSERIAL_RX_BUFFER_SIZE=$size Mega2560/firmware/tests/test_flow.cpp -o /tmp/mega-flow
+            /tmp/mega-flow
+          done
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr@1.8.6
+          arduino-cli lib install "MIDI Library@5.0.2"
+      - run: |
+          mkdir -p Mega2560/dist
+          for baud in 9600 19200; do
+            arduino-cli compile --fqbn arduino:avr:mega:cpu=atmega2560 --build-property "compiler.cpp.extra_flags=-DHOST_BAUD=${baud}UL -DSERIAL_RX_BUFFER_SIZE=256" --build-property "compiler.c.extra_flags=-DSERIAL_RX_BUFFER_SIZE=256" --output-dir "/tmp/mega-$baud" Mega2560/firmware/GMIDI_MEGA2560
+            cp "/tmp/mega-$baud/GMIDI_MEGA2560.ino.hex" "Mega2560/dist/GMIDI_MEGA2560_$baud.hex"
+          done
+          cp Nano/NANOMIDI.CMD Mega2560/dist/
+          cd Mega2560/dist && sha256sum *.hex *.CMD > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MEGA2560-MIDI
+          path: Mega2560/dist/
+          if-no-files-found: error

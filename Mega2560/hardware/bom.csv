@@ -1,0 +1,9 @@
+Reference,Quantity,Part,Specification,Notes
+U1,1,Arduino Mega 2560,ATmega2560 5 V,USB power
+U2,1,MAX3232 breakout,5 V compatible,Onboard charge pump capacitors; R1 and T1 exposed
+U3,1,74HCT244,DIP-20 5 V,Available stock; HCT125/AHCT125 preferred for new purchases
+R1 R2,2,Resistor,220 ohm 1/4 W,DIN current loop
+R3 R4,2,Resistor,10k ohm,D22 and D16 pullups to 5 V
+C1,1,Ceramic capacitor,100 nF,Across buffer pins 20 and 10
+J1,1,DB25 connector or cable,RS232,Verify numbering
+J2,1,DIN-5 female,180 degree,Verify numbering

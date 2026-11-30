@@ -1,10 +1,11 @@
 # TRS-80 Model III — RS-232 General MIDI OUT
 
-Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1. Three independently maintained wired interfaces. USB power and programming only; MIDI output is DIN-5 at 31250 baud.
+Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1. Four independently maintained wired firmware implementations. USB power and programming only; MIDI output is DIN-5 at 31250 baud.
 
 ## Device folders
 
 - [Nano](Nano/)
+- [Mega2560](Mega2560/)
 - [Pico2](Pico2/)
 - [MidiMuso](MidiMuso/)
 - [ESP32](ESP32/)
@@ -15,6 +16,7 @@ Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1
 | Hardware | TRS-80 player | Firmware and installation |
 |---|---|---|
 | Arduino Nano ATmega328P | [NANOMIDI.CMD](Nano/NANOMIDI.CMD) | [Nano CTS guide](Nano/NANOMIDI.md) |
+| Arduino Mega 2560 | [NANOMIDI.CMD](Nano/NANOMIDI.CMD) | [Independent Mega firmware and wiring](Mega2560/) |
 | Pico 2 / MidiMuso | [PICOFILE.CMD](Pico2/PICOFILE.CMD) | [Native firmware](Pico2/firmware/GMIDI_PICO2/README.md) |
 | ESP32 RS232 | ESP32MID.CMD (build artifact) | [Independent ESP32 build and wiring](ESP32/README.md) |
 
@@ -26,6 +28,9 @@ Match host and firmware at 9600 or 19200 baud. Start at 9600. Never connect RS23
 ![Nano CTS schematic](Nano/hardware/nano-rs232-cts.svg)
 
 D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch headers from [GMIDI_NANO](Nano/firmware/GMIDI_NANO/). NeoSWSerial 3.0.5; optional MIDI Library 5.0.2 with USE_MIDI_LIBRARY. Baseline remains default until benchmarked.
+
+### Mega 2560
+[Hardware UART firmware and schematic](Mega2560/): D19 RX1, D16 TX2, D22 RTS, 2048-byte FIFO. Reuses NANOMIDI framed protocol. No software serial. Experimental.
 
 ### Pico 2 and MidiMuso
 ![Pico 2 breadboard](Pico2/hardware/pico2-bidirectional-breadboard.svg)
@@ -39,10 +44,11 @@ D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch head
 
 Copy original MID files to FreHD SD. Import the matching CMD in binary mode and run it under LDOS. Select a file; use the matching baud and CTS polarity. See [Nano controls](Nano/NANOMIDI.md), [Pico controls](Pico2/PICOFILE.md) and [ESP32 controls](ESP32/README.md). CLEAR returns to the file list during native playback; BREAK exits.
 
-Native Pico and ESP32 process SMF format 0/1, PPQN, up to 64 tracks and a target 256 KiB arena (ESP32 memory fit must be verified). Tempo, running-status input and selected SysEx supported. Complete file transfer precedes playback. Format 2, SMPTE and arbitrary SysEx unsupported. Nano uses framed streaming. All platforms retain serial flow control and bounded cleanup. Dense MIDI remains limited by the DIN rate.
+Native Pico and ESP32 process SMF format 0/1, PPQN, up to 64 tracks and a target 256 KiB arena (ESP32 memory fit must be verified). Tempo, running-status input and selected SysEx supported. Complete file transfer precedes playback. Format 2, SMPTE and arbitrary SysEx unsupported. Nano and Mega use framed streaming. All platforms retain serial flow control and bounded cleanup. Dense MIDI remains limited by the DIN rate.
 
 ## Builds and tests
 
+- [Mega2560 build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/mega2560.yml)
 - [Nano build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/nano.yml)
 - [Pico build](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/pico2.yml)
 - [ESP32 and Nano library comparison](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/actions/workflows/wired-midi-library.yml)
@@ -65,6 +71,7 @@ MIT project. FreHD by Frédéric Vecoven ([source](https://github.com/fvecoven/F
 
 The available-parts prototype option is documented for every device. 74HCT125 and 74AHCT125 remain preferred for new purchases.
 
+- [Arduino Mega 2560 — complete schematic](Mega2560/hardware/rs232-midi-74hct244.svg)
 - [Arduino Nano — complete schematic](Nano/hardware/rs232-midi-74hct244.svg)
 - [Raspberry Pi Pico 2 — complete schematic](Pico2/hardware/rs232-midi-74hct244.svg)
 - [MidiMuso + Pico 2 — complete schematic](MidiMuso/hardware/rs232-midi-74hct244.svg)

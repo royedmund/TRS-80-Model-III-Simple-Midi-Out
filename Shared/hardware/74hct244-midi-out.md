@@ -23,6 +23,7 @@ Use available SN74HCT244N (DIP-20) stock for the prototype. Preferred parts for 
 | Pico 2 | GP4 | 220 ohm to DIN5 |
 | ESP32 | GPIO26 (provisional) | 220 ohm to DIN5 |
 | MidiMuso | GP4 | Existing MIDI OUT selector common, replacing external AHCT125 only; no extra DIN resistors |
+| Mega 2560 | D16 TX2 | 220 ohm to DIN5 |
 | Nano (optional buffer) | D1 | 220 ohm to DIN5; existing direct circuit remains preferred |
 
 For MidiMuso, keep existing onboard output circuit and do not parallel the original buffer or Pico TX. Verify selector wiring. Use existing pull-ups where fitted, rather than duplicating. Check idle high, output low and MIDI loop current with a suitable test load before connecting SC-55 or EMT-10. Check actual manufacturer datasheet for stock IC. 
