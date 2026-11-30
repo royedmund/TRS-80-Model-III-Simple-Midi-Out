@@ -2,6 +2,9 @@
 
 **PICOFILE v2.1** is the primary development version. The Model III browses the FreHD SD card and uploads the original Standard MIDI File to a Raspberry Pi Pico 2, which handles track merging, tempo and MIDI playback. The updated Arduino Nano CTS player and Pico burst player remain available for existing hardware.
 
+## Experimental wired MIDI library development
+See [library policy](MIDI-LIBRARIES.md) and [independent ESP32MID prototype](player/gmidi/ESP32/README.md). Nano optional `USE_MIDI_LIBRARY` profile and ESP32 use FortySevenEffects MIDI Library 5.0.2 for generated cleanup messages; raw timed output retained. Pico/MidiMuso sources unchanged. No USB MIDI or wireless. Builds and physical validation pending.
+
 ## Hardware option A — MidiMuso picoMIDI V1.1
 
 Board supplier: [MidiMuso picoMIDI on Tindie](https://www.tindie.com/products/Robertron2084/pico-midi/). This implementation is powered exclusively by +5 V from the Pico 2 USB connector. No external 12 V or Eurorack supply; J16 USB power override remains open. The MAX3232 uses the Pico's regulated 3.3 V output, while the MIDI output buffers and AHCT125 use USB VBUS.

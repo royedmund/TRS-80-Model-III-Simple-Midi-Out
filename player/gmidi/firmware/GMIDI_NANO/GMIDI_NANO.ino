@@ -17,6 +17,11 @@ static_assert(CLOCK_LEAD_US>=40000UL&&CLOCK_LEAD_US<=160000UL,"Choose 40-160 ms"
 #include <NeoSWSerial.h>
 #include <util/atomic.h>
 #include "flow.hpp"
+#ifdef USE_MIDI_LIBRARY
+#include "wired_midi.hpp"
+static WiredTransport transport(Serial);
+static midi::MidiInterface<WiredTransport,WiredSettings> midiOut(transport);
+#endif
 NeoSWSerial host(10,11);
 // Single producer (RX ISR), single consumer (loop), 8-bit indices wrap
 // naturally. One slot is reserved: 255 usable bytes, no malloc.
@@ -206,7 +211,11 @@ static void resetTransport(){
  if(endSx)Serial.write(0xf7);
  if(stop)Serial.write(0xfc);
  for(uint8_t ch=0;ch<16;++ch)for(uint8_t cc:cleanupCC){
+  #ifdef USE_MIDI_LIBRARY
+  midiOut.sendControlChange(cc,0,ch+1);
+#else
   Serial.write(uint8_t(0xb0|ch));Serial.write(cc);Serial.write(uint8_t(0));
+#endif
  }
  Serial.flush();
  delay(100); // measured from last transmitted byte
@@ -233,7 +242,11 @@ static void updateFlow(){
 void setup(){
  digitalWrite(4,HIGH);pinMode(4,OUTPUT); // not ready during initialization
  pinMode(LED_BUILTIN,OUTPUT);digitalWrite(LED_BUILTIN,LOW);
- Serial.begin(31250);rxBegin();updateFlow();
+ Serial.begin(31250);
+#ifdef USE_MIDI_LIBRARY
+ midiOut.begin(MIDI_CHANNEL_OFF);
+#endif
+ rxBegin();updateFlow();
 }
 void loop(){
  if(rxOverflow())fail();

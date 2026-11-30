@@ -25,4 +25,4 @@ Keep the existing Nano, Pico 2/MidiMuso and ESP32 implementations independently 
 5. Measure real hardware jitter and UART overflow. Never claim physical validation from desktop tests alone.
 6. Adopt only if no regressions and measurable benefit or clear maintainability improvement. Keep optional USB/radio transports out of baseline DIN builds.
 
-Status: evaluation only; no library integrated or benchmarked. Existing player/firmware files unchanged.
+Status on development branch: FortySevenEffects 5.0.2 integrated for generated cleanup CC on independent ESP32 and optional Nano build; timed raw output unchanged. CI compares Nano build memory and builds ESP32 profiles. No timing or physical validation yet. Pico files unchanged. All non-DIN transports excluded.
