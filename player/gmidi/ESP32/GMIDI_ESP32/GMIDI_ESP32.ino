@@ -1,7 +1,6 @@
 // Experimental ESP32 port of the existing native PICOFILE protocol. MIT.
 #include <Arduino.h>
 #include <esp_timer.h>
-#include <driver/uart.h>
 #include "config.hpp"
 #include "wired_midi.hpp"
 #include "upload.hpp"
@@ -24,7 +23,6 @@ static bool playing=false,have=false,clockStarted=false;
 static uint64_t nextPulse=0;
 static unsigned txPos=0;
 
-static int readHost(){return Host.read();}
 static void reply(uint8_t b){Host.write(b);}
 // Bounded blocking cleanup only at EOF/cancel/fault; no GM remap.
 // Terminate partial SysEx before channel cleanup.
@@ -90,7 +88,7 @@ void loop(){
  if(lost){pauseHost(true);while(Host.available())Host.read();lost=false;
   if(playing)stopSong(0x15);else{upload.reset();status=0x15;}pauseHost(false);}
  if(Host.available()>=3072)pauseHost(true);
- int b=readHost();uint64_t now=time_us_64();
+ int b=Host.read();uint64_t now=time_us_64();
  if(Host.available()<=1024)pauseHost(false);
   if(b>=0){lastRx=now;
    if(playing){if(b==0x18){stopSong(0x12);reply(status);}else if(b==0x3f)reply(status);}

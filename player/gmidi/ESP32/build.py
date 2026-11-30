@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Two-pass assembler for GMIDI source; compatible with original build_midisd.py."""
+"""Independent ESP32MID two-pass Z80 assembler."""
 from pathlib import Path
-import re,csv,struct,sys
+import re,struct,sys
 root=Path(__file__).resolve().parent
 name=sys.argv[1].upper() if len(sys.argv)>1 else 'ESP32MID'
 assert name in ('ESP32MID',)
