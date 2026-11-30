@@ -1,0 +1,7 @@
+Reference,Quantity,Part,Specification,Notes
+U1,1,ESP32 RS232 board,Verify GPIO and RTS routing,USB powered
+U2,1,SN74HCT244N,DIP-20 5 V,Available stock alternative to preferred HCT125 or AHCT125
+R1 R2,2,Resistor,220 ohm,DIN loop
+R3 R4,2,Resistor,10k ohm,MIDI TX and RTS pullups to 3.3 V
+C1,1,Ceramic capacitor,100 nF,Between pins 20 and 10
+J1,1,DIN-5 female socket,180 degree,Check pin numbering

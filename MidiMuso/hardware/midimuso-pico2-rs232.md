@@ -77,3 +77,7 @@ Use the existing [PICOFILE.CMD v2.1](../../Pico2/PICOFILE.CMD) and picomidi_nati
 - [Existing breadboard implementation](../../Pico2/hardware/pico2-bidirectional.md) and [native firmware guide](../../Pico2/firmware/GMIDI_PICO2/README.md)
 
 Manufacturer PDF could not be fetched in this review; the supplied schematic screenshot and jumper table were used. Confirm against a full-resolution schematic and the actual PCB before assembly.
+
+## Available-parts alternative: 74HCT244
+
+[74HCT244 wiring and schematic](../../Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Connect pin 18 to the existing selector common, not an additional DIN circuit. No firmware changes; hardware validation pending.

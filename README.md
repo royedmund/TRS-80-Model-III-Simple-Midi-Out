@@ -56,3 +56,7 @@ ESP32: run python3 build.py ESP32MID in ESP32; Arduino ESP32 core 3.0.7 and MIDI
 ## Credits
 
 MIT project. FreHD by Frédéric Vecoven ([source](https://github.com/fvecoven/FreHDv1)); George Phillips for FreHD reader references; Timothy Mann for EXPORT2; SlashDevin for NeoSWSerial; François Best and contributors for [Arduino MIDI Library](https://github.com/FortySevenEffects/arduino_midi_library). [Library policy and references](MIDI-LIBRARIES.md). [MIDI specifications](https://midi.org/).
+
+## Available-parts alternative: 74HCT244
+
+[74HCT244 wiring and schematic](Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Retain the existing 220 ohm output resistors. No firmware changes; hardware validation pending.

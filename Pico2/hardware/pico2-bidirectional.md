@@ -35,3 +35,7 @@ GP3 low at MAX3232 TTL input means ready; add 10k pull-up to 3V3 to hold not-rea
 Join the upper/lower ground rails and bridge split rails as needed. Do not join 5V and 3V3. Resistors use separate terminal strips; no bypass jumpers. Never apply 5 V or RS-232 voltage to Pico GPIO. Verify pin numbering, continuity, supply and idle voltages before connecting a synth. Prototype placement only; hardware not tested.
 
 References: [Pico 2 pinout](https://pip-assets.raspberrypi.com/categories/1005-raspberry-pi-pico-2/documents/RP-008301-DS-1-Pico-2-Pinout.pdf), [TI MAX3232](https://www.ti.com/product/MAX3232), [TI SN74AHCT125](https://www.ti.com/product/SN74AHCT125).
+
+## Available-parts alternative: 74HCT244
+
+[74HCT244 wiring and schematic](../../Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Retain the existing 220 ohm output resistors. No firmware changes; hardware validation pending.
