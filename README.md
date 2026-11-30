@@ -26,6 +26,10 @@ Board supplier: [MidiMuso picoMIDI on Tindie](https://www.tindie.com/products/Ro
 
 Use a 3.3 V-compatible MAX3232 breakout exposing both drivers and receivers. GP3 implements active-low software RTS, with a 10 kΩ pull-up to 3.3 V. GP2 is reserved and is not required. GP4 (physical pin 6) drives MIDI OUT through a 5 V 74AHCT125 and two 220 Ω resistors. USB supplies VBUS (pin 40) and the regulated 3V3 OUT (pin 36). Keep the rails separate; never connect 5 V TTL or RS-232 voltage directly to Pico GPIO. Use the numbered connection table rather than inferring connections from the drawing. Verify actual module/socket numbering and CTS polarity before testing. Prototype not electrically verified.
 
+## Hardware option D — ESP32 RS232 (experimental)
+
+[ESP32 firmware and wiring](player/gmidi/firmware/GMIDI_ESP32/README.md). Reuses PICOFILE v2.1 with the native CRC upload and SMF parser. Original ESP32 example GPIO assignments must be verified against the actual RS232 PCB. Software RTS via RS232 driver; 5 V 74HCT125 MIDI OUT. Compilation and hardware playback remain unverified.
+
 ## Choose the matching player and firmware
 
 | TRS-80 executable | Bridge firmware | Description |
