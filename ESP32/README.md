@@ -31,3 +31,7 @@ Build host: python3 build.py ESP32MID in this directory. Import ESP32MID.CMD int
 Source updated for the NodeMCU/BC547 prototype; compilation and physical validation pending. Check CI results before using binaries. Test CTS/RTS with the actual Model III and cable before connecting the synth.
 
 References: [NodeMCU pinout (Otto Winter 2018)](https://www.sudo.is/docs/esphome/boards/esp32nodemcu/), [Geekworm NodeMCU-32S](https://wiki.geekworm.com/NodeMCU-32S), [Maxim 16-pin typical operating circuit](https://www.alldatasheet.jp/html-pdf/73152/MAXIM/MAX3232CPE/1603/12/MAX3232CPE.html).
+
+## One-way raw MIDI diagnostic bridge
+
+See [RawFlow](RawFlow/README.md) for a separate CTS-controlled raw MIDI firmware. The existing native-file firmware remains unchanged.
