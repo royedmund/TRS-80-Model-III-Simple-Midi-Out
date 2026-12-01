@@ -18,7 +18,7 @@ Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1
 | Arduino Nano ATmega328P | [NANOMIDI.CMD](Nano/NANOMIDI.CMD) | [Nano CTS guide](Nano/NANOMIDI.md) |
 | Arduino Mega 2560 | [NANOMIDI.CMD](Nano/NANOMIDI.CMD) | [Independent Mega firmware and wiring](Mega2560/) |
 | Pico 2 / MidiMuso | [PICOFILE.CMD](Pico2/PICOFILE.CMD) | [Native firmware](Pico2/firmware/GMIDI_PICO2/README.md) |
-| ESP32 RS232 | [ESP32MID.CMD](ESP32/ESP32MID.CMD) | [Independent ESP32 build and wiring](ESP32/README.md) |
+| NodeMCU ESP-32S V1.1 | [ESP32MID.CMD](ESP32/ESP32MID.CMD) | [Independent ESP32 build and wiring](ESP32/README.md) |
 
 Match host and firmware at 9600 or 19200 baud. Start at 9600. Never connect RS232 voltage directly to MCU GPIO. Verify CTS polarity and board wiring before use.
 
@@ -44,7 +44,7 @@ D10 host RX, D1 MIDI TX, D4 active-low RTS via MAX3232. Download all sketch head
 [Pico 2 wiring](Pico2/hardware/pico2-bidirectional.md) · [BOM](Pico2/hardware/pico2-bom.csv) · [MidiMuso wiring](MidiMuso/hardware/midimuso-pico2-rs232.md) · [MidiMuso BOM](MidiMuso/hardware/midimuso-pico2-bom.csv). MidiMuso board: [supplier](https://www.tindie.com/products/Robertron2084/pico-midi/). Existing Pico firmware and supported burst implementation unchanged.
 
 ### ESP32
-[ESP32 firmware, GPIO configuration and wiring](ESP32/). Original ESP32 example pin assignments require verification against the actual RS232 board. Use a 5 V 74HCT125 MIDI output buffer with two 220 ohm resistors. Native file upload, independent A6 handshake, CRC and status replies. Experimental.
+[ESP32 firmware, GPIO configuration and wiring](ESP32/). NodeMCU ESP-32S V1.1 with external 3.3 V MAX3232CPE and inverted UART BC547 MIDI driver. GPIO17 TX, GPIO34 RX, GPIO26 RTS and GPIO35 CTS; GPIO25 MIDI TX. See [wiring](ESP32/hardware/wiring.md) and [BOM](ESP32/hardware/bom.csv). Native file upload, independent A6 handshake, CRC and status replies. Experimental.
 
 ## Playback
 
@@ -75,12 +75,11 @@ MIT project. FreHD by Frédéric Vecoven ([source](https://github.com/fvecoven/F
 
 ## Complete 74HCT244 circuit diagrams
 
-The available-parts prototype option is documented for every device. 74HCT125 and 74AHCT125 remain preferred for new purchases.
+The available-parts prototype option is documented for the Nano, Mega, Pico and MidiMuso devices. 74HCT125 and 74AHCT125 remain preferred for new purchases.
 
 - [Arduino Mega 2560 — complete schematic](Mega2560/hardware/rs232-midi-74hct244.svg)
 - [Arduino Nano — complete schematic](Nano/hardware/rs232-midi-74hct244.svg)
 - [Raspberry Pi Pico 2 — complete schematic](Pico2/hardware/rs232-midi-74hct244.svg)
 - [MidiMuso + Pico 2 — complete schematic](MidiMuso/hardware/rs232-midi-74hct244.svg)
-- [ESP32 RS232 — complete schematic](ESP32/hardware/rs232-midi-74hct244.svg)
 
 [Common buffer pin table and component details](Shared/hardware/74hct244-midi-out.md). All diagrams are module-level schematics with logical pin numbers, not PCB layouts. Physical verification pending.

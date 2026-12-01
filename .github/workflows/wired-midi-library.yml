@@ -34,7 +34,7 @@ jobs:
           cd ESP32
           python3 build.py ESP32MID
           for baud in 9600 19200; do
-            arduino-cli compile --fqbn esp32:esp32:esp32 --build-property "compiler.cpp.extra_flags=-DHOST_BAUD=$baud" --output-dir "dist/$baud" GMIDI_ESP32
+            arduino-cli compile --fqbn esp32:esp32:nodemcu-32s --build-property "compiler.cpp.extra_flags=-DHOST_BAUD=$baud" --output-dir "dist/$baud" GMIDI_ESP32
           done
           cp ESP32MID.CMD dist/
       - uses: actions/upload-artifact@v4

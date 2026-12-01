@@ -1,10 +1,11 @@
 #pragma once
-// EXAMPLE ONLY: original ESP32-WROOM, not verified against your RS232 PCB.
-// GPIO16/17 may be unavailable on PSRAM boards. Change to actual routing.
+// NodeMCU ESP-32S V1.1 (38-pin ESP-WROOM-32), MAX3232CPE and BC547.
 #ifndef HOST_BAUD
 #define HOST_BAUD 9600
 #endif
-#define HOST_RX 16
+#define HOST_RX 34
 #define HOST_TX 17
-#define HOST_RTS 25
-#define MIDI_TX 26
+#define HOST_RTS 26
+#define HOST_CTS 35
+#define MIDI_TX 25
+static_assert(HOST_RX != HOST_CTS && HOST_TX != HOST_RTS && MIDI_TX != HOST_TX && MIDI_TX != HOST_RTS, "UART pin conflict");

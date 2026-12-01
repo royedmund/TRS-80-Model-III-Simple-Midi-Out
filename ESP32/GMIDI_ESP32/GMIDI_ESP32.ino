@@ -1,6 +1,7 @@
 // Experimental ESP32 port of the existing native PICOFILE protocol. MIT.
 #include <Arduino.h>
 #include <esp_timer.h>
+#include <driver/uart.h>
 #include <esp_heap_caps.h>
 #include <atomic>
 #include "config.hpp"
@@ -98,9 +99,20 @@ void setup(){
  digitalWrite(HOST_RTS,HIGH);pinMode(HOST_RTS,OUTPUT);
  Host.setRxBufferSize(4096);
  Host.begin(HOST_BAUD,SERIAL_8N1,HOST_RX,HOST_TX);
+ // MAX3232 inverts asserted RS-232 control signals to active-low logic.
+ // CTS gates UART1 transmission in hardware. RTS remains software-controlled
+ // so the application can pause uploads during validation and buffer pressure.
+ if (uart_set_pin(UART_NUM_1, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE,
+                  UART_PIN_NO_CHANGE, HOST_CTS) != ESP_OK ||
+     uart_set_hw_flow_ctrl(UART_NUM_1, UART_HW_FLOWCTRL_CTS, 0) != ESP_OK) {
+  Serial.begin(115200); Serial.println("UART1 CTS setup failed");
+  while(true) delay(1000);
+ }
  Host.onReceiveError([](hardwareSerial_error_t e){if(e!=UART_NO_ERROR)lost=true;});
  Midi.setTxBufferSize(0);
- Midi.begin(31250,SERIAL_8N1,-1,MIDI_TX);
+ // BC547 sinks loop current when GPIO25 is HIGH; idle must be LOW.
+ digitalWrite(MIDI_TX,LOW);pinMode(MIDI_TX,OUTPUT);
+ Midi.begin(31250,SERIAL_8N1,-1,MIDI_TX,true);
  midiOut.begin(MIDI_CHANNEL_OFF);
  uint32_t cap=allocateArena();upload.configure(file,cap);
  pauseHost(false);

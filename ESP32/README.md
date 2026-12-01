@@ -1,19 +1,33 @@
-# ESP32MID v0.2 — independent wired native-file prototype
-Build host: `python3 build.py ESP32MID` in this directory. Import generated ESP32MID.CMD into LDOS in binary mode. Separate A6 handshake prevents accidentally selecting the Pico bridge. All other CRC/block/status semantics inherited from native protocol. No dependency on Pico source files or binaries.
-Arduino IDE: install ESP32 core 3.x and MIDI Library by FortySevenEffects 5.0.2; open GMIDI_ESP32/GMIDI_ESP32.ino. Original ESP32-WROOM example GPIOs in config.hpp are NOT verified for your board. File arena allocated after UART setup: up to 256 KiB in PSRAM when available; otherwise largest 16 KiB increment fitting internal memory with 32 KiB headroom, minimum 32 KiB. Oversize files are rejected by firmware. Host maximum remains 256 KiB. 9600 default, 19200 optional; match host baud. Software RTS on configured pin through MAX3232; not automatic hardware RTS. DIN output 31250 8N1.
-Library encodes generated cleanup CC messages. Raw scheduled MIDI uses channel running status, a 320 us byte pacing guard and nonblocking UART availability checks. Library running status remains disabled for explicit cleanup messages. No USB MIDI, Wi-Fi or Bluetooth. No physical validation yet.
-Wiring: DB25 2 TXD -> RS232 receiver -> HOST_RX; DB25 3 RXD <- RS232 driver <- HOST_TX; DB25 5 CTS <- RS232 driver <- HOST_RTS; DB25 7 common ground. Verify onboard routing. MIDI_TX -> 74HCT125 pin 2; pin 1 ground, 3 -> 220 ohms -> DIN 5; +5V -> 220 ohms -> DIN 4; 14 +5V, 7 ground, 100nF bypass. Unused enables 4,10,13 high and inputs 5,9,12 ground. DIN 2 shield/source ground. Use 10k pullup on RTS. No direct RS232 to GPIO. Verify idle current before synth connection.
+# ESP32MID v0.3 — NodeMCU ESP-32S V1.1
 
-## Available-parts alternative: 74HCT244
+Experimental wired native-file prototype for the TRS-80 Model III. Target: 38-pin NodeMCU ESP-32S V1.1 (ESP-WROOM-32), external Maxim MAX3232CPE at 3.3 V, BC547 5 V MIDI current-loop driver.
 
-[74HCT244 wiring and schematic](../Shared/hardware/74hct244-midi-out.md). Use existing DIP-20 stock in place of the external 74HCT125/74AHCT125 where required. Preferred parts for new purchases remain the 125 devices. Retain the existing 220 ohm output resistors. No firmware changes; hardware validation pending.
+## Build and upload
 
-## Complete 74HCT244 prototype circuit
+Arduino IDE: install Espressif ESP32 core 3.0.7 and MIDI Library by FortySevenEffects 5.0.2. Select **NodeMCU-32S**, open GMIDI_ESP32/GMIDI_ESP32.ino and upload over Micro-USB. CLI FQBN: esp32:esp32:nodemcu-32s. Default HOST_BAUD 9600; optional 19200 build must match the host. UART0 remains available for USB programming/debugging. UART1 handles RS-232; UART2 handles inverted 31250 8N1 MIDI TX. No Wi-Fi/Bluetooth or software UART.
 
-![ESP32 RS232 RS232 MIDI schematic](hardware/rs232-midi-74hct244.svg)
+## Hardware
 
-[Full-size schematic](hardware/rs232-midi-74hct244.svg). Use the [shared DIP-20 pin table](../Shared/hardware/74hct244-midi-out.md). The original 125 design is retained and preferred for new purchases. * GPIO routing and onboard transceiver channels provisional. Add external MAX3232 if return/CTS channels are unavailable. No firmware changes.
+See [complete wiring and bench checks](hardware/wiring.md) and [BOM](hardware/bom.csv).
 
-## Build status
+| NodeMCU | Function | MAX3232 pin |
+|---|---|---|
+| GPIO17 | UART1 TX | 11 |
+| GPIO34 | UART1 RX | 12 |
+| GPIO26 | Active-low RTS (software-controlled) | 10 |
+| GPIO35 | Active-low CTS (hardware TX gating) | 9 |
+| GPIO25 | Inverted UART2 MIDI TX | BC547 via 4.7k |
+| 3V3 | Supply | 16 |
+| GND | Common ground | 15 |
 
-Host menu ENTER handling corrected; UART stale replies drained at setup. Native Format 0/1 merge, CRC-16 upload and heartbeat retained. CRC errors abort upload (no automatic retry). Arduino ESP32 HardwareSerial and esp_timer plus FortySevenEffects MIDI Library 5.0.2; no software UART or wireless. Firmware compilation and hardware tests pending; use successful CI artifact only.
+RTS is deliberately managed by the application to pause during validation and RX buffer pressure; CTS is peripheral hardware flow control. Both control wires must be connected, and the host must assert RTS to receive replies. GPIO34/35 are input-only and have no internal pull resistors.
+
+## Host and protocol
+
+Build host: python3 build.py ESP32MID in this directory. Import ESP32MID.CMD into LDOS in binary mode. The existing A6 handshake, CRC-16 upload, status replies and heartbeat are unchanged; CRC errors abort upload (no automatic retry). Native SMF format 0/1, PPQN, up to 64 tracks, selected SysEx and tempo handling. Arena up to 256 KiB subject to available heap (minimum 32 KiB, 32 KiB internal headroom). Complete file upload precedes playback. CLEAR returns to file selection; BREAK exits. Running status and 320 us byte pacing retained. MIDI library handles cleanup messages without changing UART settings.
+
+## Status
+
+Source updated for the NodeMCU/BC547 prototype; compilation and physical validation pending. Check CI results before using binaries. Test CTS/RTS with the actual Model III and cable before connecting the synth.
+
+References: [NodeMCU pinout (Otto Winter 2018)](https://www.sudo.is/docs/esphome/boards/esp32nodemcu/), [Geekworm NodeMCU-32S](https://wiki.geekworm.com/NodeMCU-32S), [Maxim 16-pin typical operating circuit](https://www.alldatasheet.jp/html-pdf/73152/MAXIM/MAX3232CPE/1603/12/MAX3232CPE.html).
