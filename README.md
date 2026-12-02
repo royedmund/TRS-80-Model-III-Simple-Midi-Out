@@ -2,6 +2,10 @@
 
 Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1.
 
+## Common native GM1 player
+
+[MIDIPLAY.CMD](MIDIPLAY/MIDIPLAY.CMD) · [Source and guide](MIDIPLAY/README.md). Experimental common Pico native file client; PICODIN protocol compatible, PICOOTG integration pending. Not for Nano raw transport.
+
 ## Active interfaces
 
 | Interface | Purpose | Status |
