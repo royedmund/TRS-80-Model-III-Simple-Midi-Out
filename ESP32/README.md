@@ -1,3 +1,7 @@
+# Current ESP32 development: raw MIDI without flow control
+
+See [RawMIDI v2.0](RawMIDI/README.md) for the new experimental no-handshake firmware and FreHD MIDIPLAY.CMD. The earlier CTS and native-file versions below are retained for reference, not required for this configuration.
+
 # ESP32MID v0.3 — NodeMCU ESP-32S V1.1
 
 Experimental wired native-file prototype for the TRS-80 Model III. Target: 38-pin NodeMCU ESP-32S V1.1 (ESP-WROOM-32), external Maxim MAX3232CPE at 3.3 V, BC547 5 V MIDI current-loop driver.
