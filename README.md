@@ -21,12 +21,12 @@ Match baud and CTS polarity. Start at 9600 baud. [Nano build workflow](.github/w
 **Preferred development target: [PICOUSB v0.4](Pico2/USB/README.md)** with PICONATIVE firmware. Upload the original SMF from FreHD into 256 KiB Pico SRAM using CRC16 and stop-and-wait acknowledgements. Native Format 0/1 playback, up to 64 tracks, microsecond scheduling, no temporary SD files or Z80 conversion. Explicit CRC NAK retries; lost ACK aborts. Both RS-232 directions required.
 
 - [PICOUSB.CMD](Pico2/USB/PICOUSB.CMD) — native file player.
-- [PICONATIVE firmware and Windows build script](Pico2/USB/firmware/).
+- [PICONATIVE firmware](Pico2/USB/firmware/) · [Windows 11 build guide](Pico2/USB/firmware/BUILD-WINDOWS.md) · [PowerShell script](Pico2/USB/firmware/Build-PicoNative.ps1).
 - [PICOTEST.CMD](Pico2/USB/PICOTEST.CMD) and [PICORAW.CMD](Pico2/USB/PICORAW.CMD) — fallback diagnostics/raw playback; require PICOSERIAL v0.3.
 
 Four-pin MAX3232 powered at 3.3 V, UART1 GP4 TX / GP5 RX, native USB OTG to LEKATO. Regulated 5 V to VBUS pin 40; GND pin 38. Disconnect PC USB before externally powering VBUS. No external MIDI transistor/buffer or RTS/CTS. Match 9600 or 19200 baud, 8N1.
 
-Standalone scale and raw serial CANYON.MID playback on SC-55 reported working; minor timing errors and missing notes in raw mode. Both v0.3 baud builds compiled on Windows. New v0.4 CMD assembled; PICONATIVE compilation and physical upload/playback not yet verified. Raw v0.3 firmware source is not yet in this repository. Legacy native/burst firmware remains for deferred MidiMuso, not the active USB design.
+Standalone scale and raw serial CANYON.MID playback on SC-55 reported working; minor timing errors and missing notes in raw mode. Both v0.3 baud builds compiled on Windows. New v0.4 CMD assembled; PICONATIVE v0.4.2 compiled and uploaded successfully; startup scale intermittent, native playback not yet verified. Raw v0.3 firmware source is not yet in this repository. Legacy native/burst firmware remains for deferred MidiMuso, not the active USB design.
 
 ## Shared resources
 [Shared](Shared/) — reference source, tests and GM demos.

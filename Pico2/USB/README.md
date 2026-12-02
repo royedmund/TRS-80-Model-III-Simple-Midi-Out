@@ -1,5 +1,7 @@
 # PICOUSB v0.4 — experimental native file player
 
+**Build:** [Windows 11 firmware build procedure](firmware/BUILD-WINDOWS.md) · [PowerShell build script](firmware/Build-PicoNative.ps1).
+
 Original SMF uploaded read-only from FreHD. 256 KiB arena, 64-track format 0/1 PPQN parser, tempo and scheduling on Pico. No temporary file or Z80 conversion. UART1 GP4 TX, GP5 RX, no CTS. LEKATO on native USB. Both directions of RS232 required. Select D=9600 or F=19200. CLEAR during playback returns to browser; BREAK exits. During upload CLEAR/BREAK aborts; wait four seconds before restarting.
 
 Protocol inherited from PICOFILE: A5 handshake, length LE32 with CRC16 CCITT-FALSE, 42 blocks up to 128 bytes with CRC, ACK 06. Explicit block CRC NAK 16 retries same buffered block up to three attempts; lost ACK/timeout aborts, not blindly retried. No sequence numbers yet. 55 buffer usage, 50 play, 3F status, 18 cancel. No unsolicited replies. Three second heartbeat. Native USB event packets, bounded cleanup and selected GM/GS SysEx; arbitrary SysEx, format 2, SMPTE unsupported. MIDI IN is drained but not forwarded in file mode to avoid mixing with ACK. Use previous raw bridge for MIDI IN forwarding. No MIDI clock, pause/resume or tempo override yet. Source not yet cross-compiled or hardware tested.
