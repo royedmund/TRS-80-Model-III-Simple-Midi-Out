@@ -1,4 +1,4 @@
-// PICOUSB v0.4.1 native SMF USB host. MIT. UART1 GP4/5, no CTS.
+// PICOUSB v0.4.2 native SMF USB host. MIT. UART1 GP4/5, no CTS.
 #include <cstdio>
 #include <cstdint>
 #include "pico/stdlib.h"
@@ -25,7 +25,10 @@ static bool playing=false,have=false;
 static unsigned cleanup=80,sysexPos=0;
 static uint64_t startAt=0,lastRx=0;
 static uint32_t inPackets=0,queued=0,completed=0,full=0,events=0,notesOn=0,notesOff=0,late=0,uartFaults=0;
-static uint64_t nextPacket=0,diagDue=0,lastReport=0,lastProgress=0;
+static uint64_t diagDue=0,lastReport=0,blockedSince=0;
+static uint32_t flushBytes=0,txCallbacks=0;
+static uint8_t txCables=0,rxCables=0;
+static constexpr uint8_t scale[]={60,62,64,65,67,69,71,72,71,69,67,65,64,62};
 static unsigned diag=0;
 static bool diagActive=false;
 static void drain(){
@@ -46,29 +49,30 @@ static void reply(uint8_t b){uart_putc_raw(uart1,char(b));}
 static bool ready(){return dev!=TUSB_INDEX_INVALID_8&&tuh_midi_mounted(dev);}
 static bool packet(uint8_t cin,uint8_t a,uint8_t b=0,uint8_t c=0){
  if(!ready())return false;
- uint64_t now=time_us_64();if(now<nextPacket)return false;
- uint8_t p[4]={cin,a,b,c};
- if(!tuh_midi_packet_write(dev,p)){++full;return false;}
- ++queued;
- unsigned bytes=(cin==5?1:(cin==6||cin==0xc||cin==0xd?2:3));
- nextPacket=now+320*bytes;
+ uint8_t p[4]={cin,a,b,c}; // virtual cable 0, as in PICOTEST
+ if(!tuh_midi_packet_write(dev,p)){++full;if(!blockedSince)blockedSince=time_us_64();return false;}
+ ++queued;blockedSince=0;
+ flushBytes+=tuh_midi_write_flush(dev);
  return true;
 }
 static bool sysexEnd=false;
 static void stopSong(uint8_t s){
  if(playing||have){cleanup=0;sysexEnd=have&&ev.status==0xf0&&sysexPos>0;}
- playing=false;have=false;sysexPos=0;upload.reset();status=s;
+ playing=false;have=false;sysexPos=0;blockedSince=0;upload.reset();status=s;
+ printf("Stop state=%02x events=%lu notes=%lu queued=%lu txBytes=%lu\n",unsigned(s),(unsigned long)events,(unsigned long)notesOn,(unsigned long)queued,(unsigned long)completed);
 }
 extern "C" void tuh_midi_mount_cb(uint8_t idx,const tuh_midi_mount_cb_t* info){
- if(dev==TUSB_INDEX_INVALID_8&&info->tx_cable_count){dev=idx;cleanup=0;sysexEnd=false;diag=0;diagActive=true;diagDue=time_us_64()+300000;nextPacket=0;}
+ if(dev==TUSB_INDEX_INVALID_8&&info->tx_cable_count){dev=idx;cleanup=80;sysexEnd=false;diag=0;diagActive=true;diagDue=time_us_64()+500000;blockedSince=0;
+ txCables=info->tx_cable_count;rxCables=info->rx_cable_count;
+ printf("MIDI mounted index=%u addr=%u IN=%u OUT=%u\n",unsigned(idx),unsigned(info->daddr),unsigned(rxCables),unsigned(txCables));}
 }
 extern "C" void tuh_midi_umount_cb(uint8_t idx){
- if(dev==idx){stopSong(0x15);dev=TUSB_INDEX_INVALID_8;cleanup=80;sysexEnd=false;diagActive=false;}
+ if(dev==idx){stopSong(0x15);dev=TUSB_INDEX_INVALID_8;cleanup=80;sysexEnd=false;diagActive=false;txCables=rxCables=0;}
 }
 extern "C" void tuh_midi_rx_cb(uint8_t idx,uint32_t num_bytes){
  (void)num_bytes;uint8_t p[4];while(tuh_midi_packet_read(idx,p))++inPackets;
 }
-extern "C" void tuh_midi_tx_cb(uint8_t idx,uint32_t num_bytes){if(idx==dev)completed+=num_bytes;}
+extern "C" void tuh_midi_tx_cb(uint8_t idx,uint32_t num_bytes){if(idx==dev){completed+=num_bytes;++txCallbacks;}}
 static bool allowed(const Smf::Event&e){
  if(e.status!=0xf0||e.len<2||e.len>128||e.body[e.len-1]!=0xf7)return false;
  const uint8_t*p=e.body;for(uint32_t i=0;i+1<e.len;++i)if(p[i]&128)return false;
@@ -78,19 +82,16 @@ static bool allowed(const Smf::Event&e){
  return (e.len==5&&p[0]==0x7e&&p[2]==9&&p[3]>=1&&p[3]<=3)
  ||(e.len==7&&p[0]==0x7f&&p[1]==0x7f&&p[2]==4&&(p[3]==1||p[3]==3));
 }
-// Non-blocking independent GM reset and piano C major chord, once per mount.
+// Original PICOTEST sequence, once per mount: CC120, piano, ascending/descending scale.
 static void diagnostic(){
  if(!diagActive||!ready()||cleanup<80||time_us_64()<diagDue)return;
- static const uint8_t test[][4]={
- {4,0xf0,0x7e,0x7f},{7,0x09,0x01,0xf7},{0xc,0xc0,0,0},
- {9,0x90,60,90},{9,0x90,64,90},{9,0x90,67,90},
- {8,0x80,60,0},{8,0x80,64,0},{8,0x80,67,0}};
- const uint8_t*p=test[diag];
- if(!packet(p[0],p[1],p[2],p[3]))return;
- ++diag;
- if(diag==2)diagDue=time_us_64()+150000;
- if(diag==6)diagDue=time_us_64()+600000;
- if(diag==9){diagActive=false;printf("Startup chord sent\n");}
+ if(diag==0){if(packet(0xb,0xb0,120,0)){++diag;diagDue=time_us_64()+30000;}return;}
+ if(diag==1){if(packet(0xc,0xc0,0,0)){++diag;diagDue=time_us_64()+100000;}return;}
+ unsigned step=(diag-2)/2;bool off=(diag-2)&1;
+ if(step>=sizeof(scale)){diagActive=false;printf("Startup scale finished\n");return;}
+ if(packet(off?8:9,off?0x80:0x90,scale[step],off?0:90)){
+  ++diag;diagDue=time_us_64()+(off?60000:240000);
+ }
 }
 static void playback(){
  if(!ready())return;
@@ -103,7 +104,7 @@ static void playback(){
  if(!playing||diagActive)return;
  if(!have){
   int r=smf.next(ev);if(r<=0){stopSong(r==0?0x11:0x15);return;}
-  have=true;sysexPos=0;++events;lastProgress=time_us_64();
+  have=true;sysexPos=0;++events;
   if(!timeline.advance(ev.tick)){stopSong(0x15);return;}
  }
  uint64_t now=time_us_64();if(now<startAt||now-startAt<timeline.us)return;
@@ -116,7 +117,7 @@ static void playback(){
    if((ev.status&0xf0)==0x90&&ev.b)++notesOn;
    if((ev.status&0xf0)==0x80||((ev.status&0xf0)==0x90&&!ev.b))++notesOff;
    if(now-startAt-timeline.us>10000)++late;
-   have=false;lastProgress=now;
+   have=false;
   }
   return;
  }
@@ -131,7 +132,7 @@ static void playback(){
  }
 }
 int main(){
- board_init();stdio_init_all();printf("PICONATIVE v0.4.1 baud=%u\n",unsigned(SERIAL_BAUD));
+ board_init();stdio_init_all();printf("PICONATIVE v0.4.2 baud=%u\n",unsigned(SERIAL_BAUD));
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
  irq_set_exclusive_handler(UART1_IRQ,drain);irq_set_enabled(UART1_IRQ,true);uart_set_irq_enables(uart1,true,false);
@@ -146,7 +147,7 @@ int main(){
    if(playing){if(b==0x18){stopSong(0x12);reply(status);}else if(b==0x3f)reply(status);}
    else if(upload.phase==Upload::Ready&&b==0x50){
     if(ready()&&!diagActive&&cleanup==80&&smf.validate(file,upload.size)){
-     timeline={};timeline.ppqn=smf.ppqn;have=false;startAt=time_us_64()+10000;lastProgress=startAt;events=notesOn=notesOff=late=0;playing=true;status=0x10;lastRx=time_us_64();
+     timeline={};timeline.ppqn=smf.ppqn;have=false;startAt=time_us_64()+10000;blockedSince=0;events=notesOn=notesOff=late=0;playing=true;status=0x10;lastRx=time_us_64();
     }else{upload.reset();status=0x15;}
     reply(status);
    }else if(upload.phase==Upload::Idle&&b==0x54){if(ready()&&!diagActive){diag=0;diagActive=true;diagDue=now;reply(6);}else reply(0x15);}
@@ -160,13 +161,16 @@ int main(){
   // Idle-only diagnostic request: ASCII T, no unsolicited RS232 replies.
   diagnostic();
   for(unsigned i=0;i<16;++i)playback();
-  if(playing&&have&&now>=startAt&&now-startAt>timeline.us&&now-lastProgress>5000000){printf("Scheduler/output stall\n");stopSong(0x15);}
+  now=time_us_64(); // sample AFTER playback; no stale unsigned subtraction
+  if(playing&&blockedSince&&now>=blockedSince&&now-blockedSince>5000000){printf("USB queue blocked >5s\n");stopSong(0x15);}
+  if(diagActive&&blockedSince&&now>=blockedSince&&now-blockedSince>5000000){diagActive=false;blockedSince=0;printf("Startup USB queue blocked >5s\n");}
   if(now-lastReport>=2000000){
    lastReport=now;
    printf("USB=%u state=%02x test=%u events=%lu on=%lu off=%lu queued=%lu txBytes=%lu full=%lu late=%lu uartFault=%lu in=%lu tick=%llu us=%llu\n",
     unsigned(ready()),unsigned(status),unsigned(diagActive),(unsigned long)events,(unsigned long)notesOn,(unsigned long)notesOff,(unsigned long)queued,(unsigned long)completed,(unsigned long)full,(unsigned long)late,(unsigned long)uartFaults,(unsigned long)inPackets,(unsigned long long)timeline.tick,(unsigned long long)timeline.us);
+   printf("USB cables IN=%u OUT=%u flushBytes=%lu txCallbacks=%lu\n",unsigned(rxCables),unsigned(txCables),(unsigned long)flushBytes,(unsigned long)txCallbacks);
   }
-  if(ready())tuh_midi_write_flush(dev);
-  board_led_write(ready()?true:((board_millis()/500)&1));
+  if(ready())flushBytes+=tuh_midi_write_flush(dev);
+  board_led_write(ready()?(diagActive?((board_millis()/120)&1):true):((board_millis()/500)&1));
  }
 }
