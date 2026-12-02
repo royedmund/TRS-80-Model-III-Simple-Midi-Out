@@ -1,0 +1,10 @@
+; MIT. 8N1 TX, idle high. 8 PIO clocks per bit.
+.program midi_tx
+.side_set 1 opt
+.wrap_target
+    pull block side 1 [7]
+    set x, 7 side 0 [7]
+bitloop:
+    out pins, 1 [6]
+    jmp x-- bitloop
+.wrap

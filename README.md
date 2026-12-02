@@ -7,7 +7,7 @@ Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1
 | Interface | Purpose | Status |
 |---|---|---|
 | [Arduino Nano](Nano/) | Simple RS-232 to DIN MIDI OUT | Active; retain existing Nano CTS transport |
-| [Raspberry Pi Pico 2](Pico2/) | RS-232 to native USB MIDI host, using LEKATO USB MIDI adapter | Active; raw serial playback verified, native v0.4 pending hardware test |
+| [Raspberry Pi Pico 2](Pico2/) | RS-232 to native USB MIDI host, using LEKATO USB MIDI adapter | USB branch retired from active development; see native DIN below |
 | [MidiMuso](MidiMuso/) | Dedicated Pico 2 MIDI board | Deferred while hardware is being built |
 
 Mega 2560 and ESP32 are retired; their source remains in Git history. No history rewrite.
@@ -18,7 +18,7 @@ Match baud and CTS polarity. Start at 9600 baud. [Nano build workflow](.github/w
 
 ## Pico 2 USB
 
-**Preferred development target: [PICOUSB v0.4](Pico2/USB/README.md)** with PICONATIVE firmware. Upload the original SMF from FreHD into 256 KiB Pico SRAM using CRC16 and stop-and-wait acknowledgements. Native Format 0/1 playback, up to 64 tracks, microsecond scheduling, no temporary SD files or Z80 conversion. Explicit CRC NAK retries; lost ACK aborts. Both RS-232 directions required.
+**Historical USB development target: [PICOUSB v0.4](Pico2/USB/README.md)** with PICONATIVE firmware. Upload the original SMF from FreHD into 256 KiB Pico SRAM using CRC16 and stop-and-wait acknowledgements. Native Format 0/1 playback, up to 64 tracks, microsecond scheduling, no temporary SD files or Z80 conversion. Explicit CRC NAK retries; lost ACK aborts. Both RS-232 directions required.
 
 - [PICOUSB.CMD](Pico2/USB/PICOUSB.CMD) — native file player.
 - [PICONATIVE firmware](Pico2/USB/firmware/) · [Windows 11 build guide](Pico2/USB/firmware/BUILD-WINDOWS.md) · [PowerShell script](Pico2/USB/firmware/Build-PicoNative.ps1).
@@ -28,9 +28,9 @@ Four-pin MAX3232 powered at 3.3 V, UART1 GP4 TX / GP5 RX, native USB OTG to LEKA
 
 Standalone scale and raw serial CANYON.MID playback on SC-55 reported working; minor timing errors and missing notes in raw mode. Both v0.3 baud builds compiled on Windows. New v0.4 CMD assembled; PICONATIVE v0.4.2 compiled and uploaded successfully; startup scale intermittent, native playback not yet verified. Raw v0.3 firmware source is not yet in this repository. Legacy native/burst firmware remains for deferred MidiMuso, not the active USB design.
 
-## Experimental independent DIN output
+## Active Pico 2 native DIN MIDI IN/OUT
 
-[USB/DIN development guide](Pico2/USB/firmware/USB-DIN-DEVELOPMENT.md): shared native player with an optional PIO MIDI OUT target, separate TinyUSB test builds. Experimental, not hardware verified.
+[Native DIN build and interface guide](Pico2/DIN/README.md). Experimental v0.5.1, PIO TX GP10 and RX GP11; no TinyUSB host dependency. Existing PICOUSB.CMD remains the native playback client. USB source retained for historical reference only. DIN input firmware buffering and polling implemented; TRS-80 input client and physical tests pending.
 
 ## Shared resources
 [Shared](Shared/) — reference source, tests and GM demos.
