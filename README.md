@@ -32,6 +32,10 @@ Standalone scale and raw serial CANYON.MID playback on SC-55 reported working; m
 
 [Native DIN build and interface guide](Pico2/DIN/README.md). Experimental v0.5.1, PIO TX GP10 and RX GP11; no TinyUSB host dependency. Existing PICOUSB.CMD remains the native playback client. USB source retained for historical reference only. DIN input firmware buffering and polling implemented; TRS-80 input client and physical tests pending.
 
+## Experimental independent USB host
+
+[PICOOTGTEST](Pico2/OTG/README.md) — native RP2350 USB host without TinyUSB, standalone descriptor and scale test. PICODIN remains independent. Experimental, not hardware verified.
+
 ## Shared resources
 [Shared](Shared/) — reference source, tests and GM demos.
 [GM1 format 0](Shared/demos/GM1FMT0.MID) · [GM1 format 1](Shared/demos/GM1FMT1.MID) · [GM2 format 0](Shared/demos/GM2FMT0.MID) · [GM2 format 1](Shared/demos/GM2FMT1.MID). Use GM1 for Roland SC-55.
