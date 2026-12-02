@@ -1,13 +1,7 @@
-# Pico 2 USB MIDI players
+# PICOUSB v0.4 — experimental native file player
 
-Active Model III / LDOS 5.3.1 raw MIDI transport, no RTS/CTS. Match the PICOSERIAL v0.3 UF2 baud. GP4 TX, GP5 RX. USB MIDI cable 0.
+Original SMF uploaded read-only from FreHD. 256 KiB arena, 64-track format 0/1 PPQN parser, tempo and scheduling on Pico. No temporary file or Z80 conversion. UART1 GP4 TX, GP5 RX, no CTS. LEKATO on native USB. Both directions of RS232 required. Select D=9600 or F=19200. CLEAR during playback returns to browser; BREAK exits. During upload CLEAR/BREAK aborts; wait four seconds before restarting.
 
-- PICOTEST: 6 selects 9600, 9 selects 19200. Repeating C major scale and triad with piano, organ, strings and choir patches. BREAK sends channel 1 panic and exits. Requires LDOS timer at 4288h.
-- PICOUSB: FreHD SMF player derived from the historical raw MIDI MIDIPLAY v2.0. Select file; 6/7 = 9600 at 25/30 Hz; 8/9 = 19200 at 25/30 Hz. F/G/H select file/GM1/GM2 initialization. CLEAR returns to list; BREAK exits. Format 0 and limited format 1 conversion (16 tracks, 16-bit file offsets). Not compatible with legacy framed Pico or Nano firmware.
+Protocol inherited from PICOFILE: A5 handshake, length LE32 with CRC16 CCITT-FALSE, 42 blocks up to 128 bytes with CRC, ACK 06. Explicit block CRC NAK 16 retries same buffered block up to three attempts; lost ACK/timeout aborts, not blindly retried. No sequence numbers yet. 55 buffer usage, 50 play, 3F status, 18 cancel. No unsolicited replies. Three second heartbeat. Native USB event packets, bounded cleanup and selected GM/GS SysEx; arbitrary SysEx, format 2, SMPTE unsupported. MIDI IN is drained but not forwarded in file mode to avoid mixing with ACK. Use previous raw bridge for MIDI IN forwarding. No MIDI clock, pause/resume or tempo override yet. Source not yet cross-compiled or hardware tested.
 
-Build on Windows with Python 3:
-```powershell
-python build.py PICOTEST
-python build.py PICOUSB
-```
-Import binary CMD files via FreHD IMPORT2. Source derived from historical raw transport; new binaries and physical serial playback require verification. No flow control: dense traffic or disconnected USB can lose data.
+Windows from this folder: python build.py PICOUSB; cd firmware; .\\Build-PicoNative.ps1 -Baud 19200. Import PICOUSB.CMD with IMPORT2. Flash firmware/build-19200/PICONATIVE.uf2. Keep v0.3 raw bridge and PICOTEST for diagnostics.

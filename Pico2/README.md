@@ -16,3 +16,6 @@ Verify module signal directions. TRS-80 DB25 pin 2 TX must reach the RS232 recei
 
 ## Deferred legacy
 The existing [native player](PICOFILE.md), [burst player](PICOMIDI.md), [legacy firmware](firmware/GMIDI_PICO2/README.md) and associated build workflow are preserved for the [MidiMuso](../MidiMuso/) board under construction. They are not the USB bridge firmware.
+
+## Native USB file upload
+[PICOUSB v0.4 source and build instructions](USB/README.md).
