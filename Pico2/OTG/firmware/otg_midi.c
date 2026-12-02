@@ -4,6 +4,7 @@
 #include "pico/stdlib.h"
 #include "usb_hcd.h"
 #include "midi_desc.h"
+#include "otg_midi.h"
 
 static uint8_t cfg[1024];
 static midi_config_t midi;

@@ -20,11 +20,12 @@ static constexpr unsigned N=8192,M=N-1;
 static uint8_t rx[N];
 static volatile unsigned head=0,tail=0;
 static volatile bool lost=false;
-static bool mounted=false,playing=false,have=false,gmInit=false;
+static bool mounted=false,playing=false,have=false,gmInit=false,attached=false;
 static uint8_t status=0x11;
 static uint32_t pos=0,events=0,late=0,skipped=0;
 static uint64_t startAt=0,lastRx=0,nextAttach=0,lastReport=0;
 static unsigned cleanup=80;
+static bool gentleCleanup=false;
 static bool terminateSysex=false;
 static void drain(){
  auto*h=uart_get_hw(uart1);
@@ -42,7 +43,7 @@ static int readHost(){
 }
 static void reply(uint8_t b){uart_putc_raw(uart1,char(b));}
 static void stop(uint8_t s){
- if(playing){cleanup=0;terminateSysex=have&&ev.status==0xf0&&pos>0;}
+ if(playing){cleanup=0;gentleCleanup=s==0x11;terminateSysex=have&&ev.status==0xf0&&pos>0;}
  playing=have=gmInit=false;pos=0;upload.reset();status=s;
  printf("STOP %02x events=%lu late=%lu skipped=%lu\n",unsigned(s),(unsigned long)events,(unsigned long)late,(unsigned long)skipped);
 }
@@ -74,6 +75,7 @@ static void playback(){
  if(terminateSysex){if(packet(5,0xf7))terminateSysex=false;return;}
  if(cleanup<80){
   static const uint8_t cc[]={120,64,66,67,123};
+  if(gentleCleanup&&cleanup%5==0){++cleanup;return;}
   if(packet(0xb,uint8_t(0xb0|cleanup/5),cc[cleanup%5],0))++cleanup;
   return;
  }
@@ -138,10 +140,10 @@ int main(){
   uint64_t now=time_us_64();
   if(hcd_port_speed()!=HCD_SPEED_FULL){
    if(mounted){stop(0x15);mounted=false;cleanup=80;terminateSysex=false;}
-   if(hcd_port_speed()==HCD_SPEED_NONE)nextAttach=now+150000;
+   if(hcd_port_speed()==HCD_SPEED_NONE){if(attached){attached=false;hcd_init();}nextAttach=now+150000;}
   }else if(!mounted&&now>=nextAttach){
-   hcd_bus_reset();mounted=otg_enumerate();
-   if(mounted){status=0x11;cleanup=0;printf("USB ready; wait for cleanup then run MIDIPLAY\n");}
+   attached=true;hcd_bus_reset();mounted=otg_enumerate();
+   if(mounted){status=0x11;cleanup=0;gentleCleanup=false;printf("USB ready; wait for cleanup then run MIDIPLAY\n");}
    else{nextAttach=UINT64_MAX;printf("Enumeration failed; unplug/replug\n");}
   }
   if(lost){uint32_t i=save_and_disable_interrupts();tail=head;lost=false;restore_interrupts(i);stop(0x15);}

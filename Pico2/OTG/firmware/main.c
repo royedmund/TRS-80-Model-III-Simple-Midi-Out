@@ -4,7 +4,7 @@
 #include "otg_midi.h"
 static bool scale(void){
  static const uint8_t notes[]={60,62,64,65,67,69,71,72,71,69,67,65,64,62,60};
- if(!otg_send(0xb,0xb0,120,0)||!otg_send(0xc,0xc0,0,0,true))return false;
+ if(!otg_send(0xb,0xb0,120,0,true)||!otg_send(0xc,0xc0,0,0,true))return false;
  sleep_ms(100);
  for(unsigned i=0;i<sizeof notes;i++){
   if(!otg_send(9,0x90,notes[i],90,true))return false;
