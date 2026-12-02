@@ -2,6 +2,9 @@
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef enum {
     HCD_OK = 0,
@@ -32,3 +35,7 @@ hcd_result_t hcd_control_xfer(uint8_t dev_addr, const uint8_t setup[8],
 
 hcd_result_t hcd_midi_packet(uint8_t addr, uint8_t ep, uint8_t *toggle, void *buf, uint16_t len, uint16_t *actual, uint32_t timeout_ms);
 uint32_t hcd_status_raw(void);
+
+#ifdef __cplusplus
+}
+#endif

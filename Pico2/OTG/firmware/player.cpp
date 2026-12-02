@@ -1,0 +1,159 @@
+// MIT. Experimental native USB MIDI player for MIDIPLAY/CMD.
+#include <cstdio>
+#include <cstdint>
+#include "pico/stdlib.h"
+#include "hardware/uart.h"
+#include "hardware/irq.h"
+#include "hardware/sync.h"
+#include "usb_hcd.h"
+#include "otg_midi.h"
+#include "upload.hpp"
+#ifndef SERIAL_BAUD
+#define SERIAL_BAUD 19200
+#endif
+static uint8_t arena[FileCap];
+static Upload upload(arena);
+static Smf smf;
+static SmfTime timeline;
+static Smf::Event ev;
+static constexpr unsigned N=8192,M=N-1;
+static uint8_t rx[N];
+static volatile unsigned head=0,tail=0;
+static volatile bool lost=false;
+static bool mounted=false,playing=false,have=false,gmInit=false;
+static uint8_t status=0x11;
+static uint32_t pos=0,events=0,late=0,skipped=0;
+static uint64_t startAt=0,lastRx=0,nextAttach=0,lastReport=0;
+static unsigned cleanup=80;
+static bool terminateSysex=false;
+static void drain(){
+ auto*h=uart_get_hw(uart1);
+ if(h->rsr&15){lost=true;h->rsr=0;}
+ while(uart_is_readable(uart1)){
+  uint32_t w=h->dr;unsigned n=(head+1)&M;
+  if((w&0xf00)||n==tail){lost=true;continue;}
+  rx[head]=uint8_t(w);head=n;
+ }
+}
+static int readHost(){
+ uint32_t i=save_and_disable_interrupts();drain();
+ int b=-1;if(tail!=head&&!lost){b=rx[tail];tail=(tail+1)&M;}
+ restore_interrupts(i);return b;
+}
+static void reply(uint8_t b){uart_putc_raw(uart1,char(b));}
+static void stop(uint8_t s){
+ if(playing){cleanup=0;terminateSysex=have&&ev.status==0xf0&&pos>0;}
+ playing=have=gmInit=false;pos=0;upload.reset();status=s;
+ printf("STOP %02x events=%lu late=%lu skipped=%lu\n",unsigned(s),(unsigned long)events,(unsigned long)late,(unsigned long)skipped);
+}
+static void fault(){
+ stop(0x15);mounted=false;cleanup=80;terminateSysex=false;
+ // Require physical disconnect or power-cycle after ambiguous transfer.
+ nextAttach=UINT64_MAX;
+ printf("USB fault: use synthesizer panic if needed; unplug/replug adapter\n");
+}
+static bool packet(uint8_t cin,uint8_t a,uint8_t b=0,uint8_t c=0){
+ if(!mounted)return false;
+ if(!otg_send(cin,a,b,c,false)){fault();return false;}
+ return true;
+}
+static bool gmReset(){
+ return packet(4,0xf0,0x7e,0x7f)&&packet(7,9,1,0xf7);
+}
+// Accept complete, well-formed SysEx only; reject GM Off/GM2 mode changes
+// in this GM1 player; do not send vendor-specific parameter writes.
+static bool allowed(const Smf::Event&e){
+ if(e.status!=0xf0||e.len<2||e.len>128||e.body[e.len-1]!=0xf7)return false;
+ const uint8_t*p=e.body;
+ for(uint32_t i=0;i+1<e.len;++i)if(p[i]&128)return false;
+ return (e.len==5&&p[0]==0x7e&&p[2]==9&&p[3]==1)
+ ||(e.len==7&&p[0]==0x7f&&p[2]==4&&(p[3]==1||p[3]==3));
+}
+static void playback(){
+ if(!mounted)return;
+ if(terminateSysex){if(packet(5,0xf7))terminateSysex=false;return;}
+ if(cleanup<80){
+  static const uint8_t cc[]={120,64,66,67,123};
+  if(packet(0xb,uint8_t(0xb0|cleanup/5),cc[cleanup%5],0))++cleanup;
+  return;
+ }
+ if(!playing)return;
+ if(gmInit){if(gmReset()){gmInit=false;startAt=time_us_64()+100000;}return;}
+ if(!have){
+  int r=smf.next(ev);
+  if(r<=0){stop(r==0?0x11:0x15);return;}
+  have=true;pos=0;++events;
+  if(!timeline.advance(ev.tick)){stop(0x15);return;}
+ }
+ uint64_t now=time_us_64();
+ if(now<startAt||now-startAt<timeline.us)return;
+ if(ev.status==0xff){
+  if(ev.meta==0x51)timeline.tempo=Smf::be(ev.body,3);
+  have=false;return;
+ }
+ if(ev.status<0xf0){
+  if(packet(ev.status>>4,ev.status,ev.a,ev.n==2?ev.b:0)){
+   if(now-startAt-timeline.us>10000)++late;
+   have=false;
+  }return;
+ }
+ if(!allowed(ev)){++skipped;have=false;return;}
+ unsigned total=1+ev.len,left=total-pos,n=left>3?3:left;
+ uint8_t p[3]={};
+ for(unsigned i=0;i<n;++i){unsigned j=pos+i;p[i]=j?ev.body[j-1]:0xf0;}
+ if(packet(left>3?4:uint8_t(4+n),p[0],p[1],p[2])){
+  pos+=n;
+  if(pos==total){if(ev.len==5&&ev.body[0]==0x7e&&ev.body[2]==9)startAt+=100000;have=false;pos=0;}
+ }
+}
+static void hostByte(uint8_t b){
+ lastRx=time_us_64();
+ if(playing){
+  if(b==0x18){stop(0x12);reply(status);}
+  else if(b==0x3f)reply(status);
+  return;
+ }
+ if(upload.phase==Upload::Idle){
+  if(b==0x3f){reply(status);return;}
+  if(b==0x18){reply(0x12);return;}
+  if(b==0xa5&&(!mounted||cleanup<80||terminateSysex)){reply(0x15);return;}
+ }
+ if(upload.phase==Upload::Ready&&b==0x50){
+  if(mounted&&cleanup==80&&smf.validate(arena,upload.size)){
+   timeline={};timeline.ppqn=smf.ppqn;events=late=skipped=0;pos=0;
+   have=false;playing=gmInit=true;status=0x10;lastRx=time_us_64();
+  }else{upload.reset();status=0x15;}
+  reply(status);return;
+ }
+ uint8_t r=upload.byte(b);if(r)reply(r);
+}
+int main(){
+ stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
+ printf("PICOOTG v0.2 experimental GM1 baud=%u (no TinyUSB)\n",unsigned(SERIAL_BAUD));
+ uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
+ uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
+ irq_set_exclusive_handler(UART1_IRQ,drain);irq_set_enabled(UART1_IRQ,true);uart_set_irq_enables(uart1,true,false);
+ hcd_init();
+ for(;;){
+  uint64_t now=time_us_64();
+  if(hcd_port_speed()!=HCD_SPEED_FULL){
+   if(mounted){stop(0x15);mounted=false;cleanup=80;terminateSysex=false;}
+   if(hcd_port_speed()==HCD_SPEED_NONE)nextAttach=now+150000;
+  }else if(!mounted&&now>=nextAttach){
+   hcd_bus_reset();mounted=otg_enumerate();
+   if(mounted){status=0x11;cleanup=0;printf("USB ready; wait for cleanup then run MIDIPLAY\n");}
+   else{nextAttach=UINT64_MAX;printf("Enumeration failed; unplug/replug\n");}
+  }
+  if(lost){uint32_t i=save_and_disable_interrupts();tail=head;lost=false;restore_interrupts(i);stop(0x15);}
+  for(unsigned i=0;i<32;++i){int b=readHost();if(b<0)break;hostByte(uint8_t(b));}
+  now=time_us_64();
+  if((playing||upload.phase!=Upload::Idle)&&now-lastRx>3000000)stop(0x17);
+  // One event per pass: serial commands stay responsive between USB transfers.
+  playback();
+  now=time_us_64();
+  if(now-lastReport>=2000000){lastReport=now;
+   printf("USB=%u state=%02x used=%lu events=%lu late=%lu skipped=%lu packets=%lu errors=%lu cleanup=%u\n",unsigned(mounted),unsigned(status),(unsigned long)upload.used,(unsigned long)events,(unsigned long)late,(unsigned long)skipped,(unsigned long)otg_packets(),(unsigned long)otg_failures(),cleanup);
+  }
+  gpio_put(PICO_DEFAULT_LED_PIN,mounted&&cleanup==80);
+ }
+}

@@ -4,7 +4,7 @@ Play Standard MIDI Files from FreHD on a Model III with 48 KB RAM and LDOS 5.3.1
 
 ## Common native GM1 player
 
-[MIDIPLAY.CMD](MIDIPLAY/MIDIPLAY.CMD) · [Source and guide](MIDIPLAY/README.md). Experimental common Pico native file client; PICODIN protocol compatible, PICOOTG integration pending. Not for Nano raw transport.
+[MIDIPLAY.CMD](MIDIPLAY/MIDIPLAY.CMD) · [Source and guide](MIDIPLAY/README.md). Experimental common Pico native file client; PICODIN protocol compatible, PICOOTG v0.2 player source implemented, tests pending. Not for Nano raw transport.
 
 ## Active interfaces
 
@@ -38,7 +38,7 @@ Standalone scale and raw serial CANYON.MID playback on SC-55 reported working; m
 
 ## Experimental independent USB host
 
-[PICOOTGTEST](Pico2/OTG/README.md) — native RP2350 USB host without TinyUSB, standalone descriptor and scale test. PICODIN remains independent. Experimental, not hardware verified.
+[PICOOTGTEST](Pico2/OTG/README.md) — native RP2350 USB host without TinyUSB, standalone descriptor and scale test plus experimental MIDIPLAY-compatible PICOOTG v0.2 player. PICODIN remains independent. Experimental, not hardware verified.
 
 ## Shared resources
 [Shared](Shared/) — reference source, tests and GM demos.
