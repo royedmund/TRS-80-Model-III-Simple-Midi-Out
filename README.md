@@ -28,6 +28,10 @@ Four-pin MAX3232 powered at 3.3 V, UART1 GP4 TX / GP5 RX, native USB OTG to LEKA
 
 Standalone scale and raw serial CANYON.MID playback on SC-55 reported working; minor timing errors and missing notes in raw mode. Both v0.3 baud builds compiled on Windows. New v0.4 CMD assembled; PICONATIVE v0.4.2 compiled and uploaded successfully; startup scale intermittent, native playback not yet verified. Raw v0.3 firmware source is not yet in this repository. Legacy native/burst firmware remains for deferred MidiMuso, not the active USB design.
 
+## Experimental independent DIN output
+
+[USB/DIN development guide](Pico2/USB/firmware/USB-DIN-DEVELOPMENT.md): shared native player with an optional PIO MIDI OUT target, separate TinyUSB test builds. Experimental, not hardware verified.
+
 ## Shared resources
 [Shared](Shared/) — reference source, tests and GM demos.
 [GM1 format 0](Shared/demos/GM1FMT0.MID) · [GM1 format 1](Shared/demos/GM1FMT1.MID) · [GM2 format 0](Shared/demos/GM2FMT0.MID) · [GM2 format 1](Shared/demos/GM2FMT1.MID). Use GM1 for Roland SC-55.

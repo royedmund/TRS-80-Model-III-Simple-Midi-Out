@@ -5,8 +5,12 @@
 #include "hardware/uart.h"
 #include "hardware/irq.h"
 #include "hardware/sync.h"
+#ifdef MIDI_OUTPUT_DIN
+#include "din_midi.hpp"
+#else
 #include "bsp/board_api.h"
 #include "tusb.h"
+#endif
 #include "upload.hpp"
 #ifndef SERIAL_BAUD
 #define SERIAL_BAUD 9600
@@ -20,7 +24,12 @@ static constexpr unsigned N=65536,M=N-1;
 static uint8_t rx[N];
 static volatile unsigned head=0,tail=0;
 static volatile bool lost=false;
-static uint8_t dev=TUSB_INDEX_INVALID_8,status=0x11;
+#ifndef MIDI_OUTPUT_DIN
+static uint8_t dev=TUSB_INDEX_INVALID_8;
+#else
+static DinMidi din;
+#endif
+static uint8_t status=0x11;
 static bool playing=false,have=false;
 static unsigned cleanup=80,sysexPos=0;
 static uint64_t startAt=0,lastRx=0;
@@ -46,13 +55,26 @@ static int readHost(){
  restore_interrupts(irq);return b;
 }
 static void reply(uint8_t b){uart_putc_raw(uart1,char(b));}
-static bool ready(){return dev!=TUSB_INDEX_INVALID_8&&tuh_midi_mounted(dev);}
+static bool ready(){
+#ifdef MIDI_OUTPUT_DIN
+ return din.ready();
+#else
+ return dev!=TUSB_INDEX_INVALID_8&&tuh_midi_mounted(dev);
+#endif
+}
 static bool packet(uint8_t cin,uint8_t a,uint8_t b=0,uint8_t c=0){
  if(!ready())return false;
  uint8_t p[4]={cin,a,b,c}; // virtual cable 0, as in PICOTEST
- if(!tuh_midi_packet_write(dev,p)){++full;if(!blockedSince)blockedSince=time_us_64();return false;}
+ #ifdef MIDI_OUTPUT_DIN
+ if(!din.write(p)){
+#else
+ if(!tuh_midi_packet_write(dev,p)){
+#endif
+++full;if(!blockedSince)blockedSince=time_us_64();return false;}
  ++queued;blockedSince=0;
+ #ifndef MIDI_OUTPUT_DIN
  flushBytes+=tuh_midi_write_flush(dev);
+#endif
  return true;
 }
 static bool sysexEnd=false;
@@ -61,6 +83,7 @@ static void stopSong(uint8_t s){
  playing=false;have=false;sysexPos=0;blockedSince=0;upload.reset();status=s;
  printf("Stop state=%02x events=%lu notes=%lu queued=%lu txBytes=%lu\n",unsigned(s),(unsigned long)events,(unsigned long)notesOn,(unsigned long)queued,(unsigned long)completed);
 }
+#ifndef MIDI_OUTPUT_DIN
 extern "C" void tuh_midi_mount_cb(uint8_t idx,const tuh_midi_mount_cb_t* info){
  if(dev==TUSB_INDEX_INVALID_8&&info->tx_cable_count){dev=idx;cleanup=80;sysexEnd=false;diag=0;diagActive=true;diagDue=time_us_64()+500000;blockedSince=0;
  txCables=info->tx_cable_count;rxCables=info->rx_cable_count;
@@ -73,6 +96,7 @@ extern "C" void tuh_midi_rx_cb(uint8_t idx,uint32_t num_bytes){
  (void)num_bytes;uint8_t p[4];while(tuh_midi_packet_read(idx,p))++inPackets;
 }
 extern "C" void tuh_midi_tx_cb(uint8_t idx,uint32_t num_bytes){if(idx==dev){completed+=num_bytes;++txCallbacks;}}
+#endif
 static bool allowed(const Smf::Event&e){
  if(e.status!=0xf0||e.len<2||e.len>128||e.body[e.len-1]!=0xf7)return false;
  const uint8_t*p=e.body;for(uint32_t i=0;i+1<e.len;++i)if(p[i]&128)return false;
@@ -132,14 +156,28 @@ static void playback(){
  }
 }
 int main(){
+ #ifdef MIDI_OUTPUT_DIN
+ gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
+ stdio_init_all();printf("PICODIN experimental v0.5.0 baud=%u\n",unsigned(SERIAL_BAUD));
+#else
  board_init();stdio_init_all();printf("PICONATIVE v0.4.2 baud=%u\n",unsigned(SERIAL_BAUD));
+#endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
  irq_set_exclusive_handler(UART1_IRQ,drain);irq_set_enabled(UART1_IRQ,true);uart_set_irq_enables(uart1,true,false);
+#ifdef MIDI_OUTPUT_DIN
+ if(!din.init()){printf("PIO init failed\n");for(;;){gpio_put(PICO_DEFAULT_LED_PIN,1);sleep_ms(100);gpio_put(PICO_DEFAULT_LED_PIN,0);sleep_ms(100);}}
+ diagActive=true;diagDue=time_us_64()+500000;
+#else
  tusb_rhport_init_t init{};init.role=TUSB_ROLE_HOST;init.speed=TUSB_SPEED_FULL;
  if(!tusb_init(0,&init)){for(;;){board_led_write(true);sleep_ms(100);board_led_write(false);sleep_ms(100);}}
+ #endif
  for(;;){
+#ifdef MIDI_OUTPUT_DIN
+  din.service();
+#else
   tuh_task();
+#endif
   if(lost){++uartFaults;uint32_t irq=save_and_disable_interrupts();tail=head;lost=false;restore_interrupts(irq);stopSong(0x15);}
   int b=readHost();uint64_t now=time_us_64();
   if(b>=0){
@@ -166,11 +204,19 @@ int main(){
   if(diagActive&&blockedSince&&now>=blockedSince&&now-blockedSince>5000000){diagActive=false;blockedSince=0;printf("Startup USB queue blocked >5s\n");}
   if(now-lastReport>=2000000){
    lastReport=now;
+#ifdef MIDI_OUTPUT_DIN
+   printf("DIN ready=%u state=%02x test=%u events=%lu on=%lu off=%lu queued=%lu bytesToPIO=%lu pending=%u full=%lu late=%lu uartFault=%lu\n",unsigned(ready()),unsigned(status),unsigned(diagActive),(unsigned long)events,(unsigned long)notesOn,(unsigned long)notesOff,(unsigned long)queued,(unsigned long)din.submitted(),din.pending(),(unsigned long)full,(unsigned long)late,(unsigned long)uartFaults);
+#else
    printf("USB=%u state=%02x test=%u events=%lu on=%lu off=%lu queued=%lu txBytes=%lu full=%lu late=%lu uartFault=%lu in=%lu tick=%llu us=%llu\n",
     unsigned(ready()),unsigned(status),unsigned(diagActive),(unsigned long)events,(unsigned long)notesOn,(unsigned long)notesOff,(unsigned long)queued,(unsigned long)completed,(unsigned long)full,(unsigned long)late,(unsigned long)uartFaults,(unsigned long)inPackets,(unsigned long long)timeline.tick,(unsigned long long)timeline.us);
    printf("USB cables IN=%u OUT=%u flushBytes=%lu txCallbacks=%lu\n",unsigned(rxCables),unsigned(txCables),(unsigned long)flushBytes,(unsigned long)txCallbacks);
+ #endif
   }
+#ifdef MIDI_OUTPUT_DIN
+  din.service();gpio_put(PICO_DEFAULT_LED_PIN,ready()?(diagActive?((time_us_64()/120000)&1):true):false);
+#else
   if(ready())flushBytes+=tuh_midi_write_flush(dev);
   board_led_write(ready()?(diagActive?((board_millis()/120)&1):true):((board_millis()/500)&1));
+#endif
  }
 }

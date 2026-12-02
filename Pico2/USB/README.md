@@ -21,3 +21,6 @@ The original PICOTEST and PICOSERIAL v0.3 sources use the same cable-0 packet AP
 - LEKATO works on Windows; OTG 5 V verified; scope shows complementary full-speed-like USB signals after correcting a probe ground. Packet integrity not established.
 - Startup scale initially silent; later briefly audible with LEKATO OUT LED illuminated, not reproducible. Native SMF playback remains unverified. Original standalone firmware also reported intermittent results.
 - Next: keep v0.4.2 and existing wiring; connect FT232 adapter RXD to GP0 physical pin 1, GND to pin 3, no power or TXD connection, 3.3 V logic. Capture UART0 at 115200 8N1 across cold starts, comparing queued, flushBytes, txCallbacks, txBytes, full and mount state. Then attempt CANYON.MID at 19200. No firmware change until evidence collected.
+
+## Independent output experiments
+[USB/DIN development guide](firmware/USB-DIN-DEVELOPMENT.md) — separate PIO DIN target and alternate TinyUSB builds; original USB configuration retained by default.
