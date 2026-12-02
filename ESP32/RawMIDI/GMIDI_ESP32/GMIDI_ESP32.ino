@@ -1,4 +1,4 @@
-// GMIDI ESP32 v2.0: transparent, one-way, no handshake.
+// GMIDI ESP32 v2.0.1: transparent, one-way, no handshake.
 #include <Arduino.h>
 #include <driver/uart.h>
 #include <freertos/FreeRTOS.h>
@@ -11,7 +11,7 @@
 #endif
 static_assert(HOST_BAUD==9600 || HOST_BAUD==19200, "Match MIDIPLAY baud");
 constexpr uart_port_t HOST=UART_NUM_1, MIDI=UART_NUM_2;
-constexpr int RX=34, TX=25, RX_BYTES=16384, TX_BYTES=4096;
+constexpr int HOST_RX_PIN=34, MIDI_TX_PIN=25, RX_BYTES=16384, TX_BYTES=4096;
 static QueueHandle_t events;
 static std::atomic<uint32_t> received{0}, queued{0}, fifoFull{0},
     ringFull{0}, framing{0}, parity{0}, breaks{0}, txErrors{0};
@@ -64,22 +64,22 @@ static uart_config_t config(int baud) {
 }
 void setup() {
   Serial.begin(115200);
-  digitalWrite(TX,LOW); pinMode(TX,OUTPUT);
+  digitalWrite(MIDI_TX_PIN,LOW); pinMode(MIDI_TX_PIN,OUTPUT);
   auto midi=config(31250);
   ESP_ERROR_CHECK(uart_param_config(MIDI,&midi));
-  ESP_ERROR_CHECK(uart_set_pin(MIDI,TX,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE));
+  ESP_ERROR_CHECK(uart_set_pin(MIDI,MIDI_TX_PIN,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE));
   ESP_ERROR_CHECK(uart_set_line_inverse(MIDI,UART_SIGNAL_TXD_INV));
   ESP_ERROR_CHECK(uart_driver_install(MIDI,0,TX_BYTES,0,nullptr,0));
   auto host=config(HOST_BAUD);
   ESP_ERROR_CHECK(uart_param_config(HOST,&host));
-  ESP_ERROR_CHECK(uart_set_pin(HOST,UART_PIN_NO_CHANGE,RX,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE));
+  ESP_ERROR_CHECK(uart_set_pin(HOST,UART_PIN_NO_CHANGE,HOST_RX_PIN,UART_PIN_NO_CHANGE,UART_PIN_NO_CHANGE));
   ESP_ERROR_CHECK(uart_driver_install(HOST,RX_BYTES,0,256,&events,0));
   ESP_ERROR_CHECK(uart_set_rx_full_threshold(HOST,16));
   ESP_ERROR_CHECK(uart_set_rx_timeout(HOST,2));
   if(xTaskCreate(eventTask,"uart-events",3072,nullptr,4,nullptr)!=pdPASS ||
      xTaskCreate(bridgeTask,"midi-bridge",4096,nullptr,configMAX_PRIORITIES-3,nullptr)!=pdPASS)
     abort();
-  Serial.printf("GMIDI ESP32 v2.0 | RX %d | MIDI 31250 | no flow control\n",HOST_BAUD);
+  Serial.printf("GMIDI ESP32 v2.0.1 | RX %d | MIDI 31250 | no flow control\n",HOST_BAUD);
 }
 void loop() {
   delay(5000);
