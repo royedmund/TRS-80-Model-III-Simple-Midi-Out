@@ -7,3 +7,6 @@ Protocol inherited from PICOFILE: A5 handshake, length LE32 with CRC16 CCITT-FAL
 Windows from this folder: python build.py PICOUSB; cd firmware; .\\Build-PicoNative.ps1 -Baud 19200. Import PICOUSB.CMD with IMPORT2. Flash firmware/build-19200/PICONATIVE.uf2. Keep v0.3 raw bridge and PICOTEST for diagnostics.
 
 CMD binaries assembled and checked for record integrity; assembler also reproduced legacy PICOFILE.CMD byte for byte. Physical execution and USB firmware compilation pending. PICORAW.CMD is the earlier raw MIDI player (requires PICOSERIAL v0.3).
+
+## PICONATIVE v0.4.1 diagnostics
+After USB mount and cleanup, sends GM System On, piano program and a 600 ms C major chord. Wait until test ends before starting upload/playback. UART0 GP0 pin 1, GND pin 3, 115200 8N1, 3.3 V TTL adapter RX only. Reports every two seconds: accepted USB packets, TX callback bytes (not DIN delivery confirmation), queue rejection attempts, parsed events, note counts, late events (>10 ms), UART fault incidents and scheduler position. Conservative DIN-rate packet pacing; no drop on USB queue rejection. Idle command 54h requests another test (06 ACK or 15 busy); existing CMD unchanged. Startup test alters synthesizer GM state. Compilation and hardware testing pending. v0.4 file upload and validation reported working but silent playback.
