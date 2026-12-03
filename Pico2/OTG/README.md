@@ -7,7 +7,7 @@ PICOOTGTEST and PICOOTG share the register-based USB host driver derived from Da
 | PICOOTGTEST v0.2 | 32 successful USB transfers, zero errors |
 | PICOOTG v0.2.1 | Audible hardware playback reported |
 | PICOOTG v0.2.2 | Current diagnostic source; hardware test pending |
-| PICOOTGV v0.3 | Optional 16-channel visualisation; build and hardware validation pending |
+| PICOOTGV v0.4 | Optional 16-channel visualisation; build and hardware validation pending |
 
 [Working baseline](WORKING-BASELINE.md). Keep the working v0.2.1 UF2 backed up.
 
@@ -87,7 +87,7 @@ Monitor UART0 through the existing 3.3 V FT232 connection:
 python -m serial.tools.miniterm COM12 115200 --raw
 ```
 
-Replace COM12 if necessary. Expected banner: `PICOOTGV v0.3 visual telemetry GM1 baud=19200`. Wait for USB enumeration and a solid ready LED.
+Replace COM12 if necessary. Expected banner: `PICOOTGV v0.4 visual telemetry/live MIDI baud=19200`. Wait for USB enumeration and a solid ready LED.
 
 Copy [MIDITRAK.CMD](../../MIDITRAK/MIDITRAK.CMD) to FreHD SD and run:
 
@@ -106,3 +106,6 @@ Select a file and press Enter at 19200 baud. CLEAR returns to the list; BREAK ex
 | Both | PICOOTGTEST.uf2 and PICOOTG.uf2 |
 
 The original MIDIPLAY executable is unchanged. The Visual build adds optional polled telemetry without changing the standard upload commands. Ordinary PICOOTG and Test builds do not enable this feature. MIDITRAK can use standard PICOOTG with a static playback display. Firmware cross-compilation and physical visualiser testing have not yet been confirmed.
+
+## Live audio
+Both Player and Visual builds now include experimental live-event transport. See [shared interface protocol](../../INTERFACE.md). The Visual build is the recommended common development target. Existing file playback clients are unchanged.

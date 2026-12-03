@@ -8,6 +8,9 @@
 #include "usb_hcd.h"
 #include "otg_midi.h"
 #include "upload.hpp"
+#include "live_midi.hpp"
+static LiveMidi liveMidi;
+static bool live=false;
 #ifdef MIDI_VISUAL
 #include "visual.hpp"
 static VisualActivity activity;
@@ -49,7 +52,8 @@ static int readHost(){
 }
 static void reply(uint8_t b){uart_putc_raw(uart1,char(b));}
 static void stop(uint8_t s){
- if(playing){cleanup=0;gentleCleanup=s==0x11;terminateSysex=have&&ev.status==0xf0&&pos>0;}
+ if(playing||live){cleanup=0;gentleCleanup=s==0x11;terminateSysex=have&&ev.status==0xf0&&pos>0;}
+ live=false;liveMidi.reset();
  playing=have=gmInit=false;pos=0;upload.reset();status=s;
 #ifdef MIDI_VISUAL
  activity.clear();
@@ -130,6 +134,17 @@ static void playback(){
 }
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+ if(live){
+  if(b==0xf4){stop(0x11);return;}
+  if(!ready())return;
+  if(!liveMidi.byte(b,[](uint8_t cin,uint8_t a,uint8_t x,uint8_t y){return packet(cin,a,x,y);})&&live)stop(0x15);
+  return;
+ }
+ if(!playing&&upload.phase==Upload::Idle&&b==0x58){
+  // Drain outstanding note cleanup before accepting live MIDI.
+  while(ready()&&(cleanup<80||terminateSysex))playback();
+  liveMidi.reset();live=true;status=ready()?0x10:0x15;lastRx=time_us_64();return;
+ }
 #ifdef MIDI_VISUAL
  if(b==0x57&&(playing||upload.phase==Upload::Idle)){
   uint8_t frame[32];activity.snapshot(frame);reply(status);
@@ -167,10 +182,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.3 visual telemetry GM1 baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.4 visual telemetry/live MIDI baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.2.2 experimental GM1 baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.4 file/live MIDI baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -204,6 +219,7 @@ int main(){
   for(unsigned i=0;i<32;++i){int b=readHost();if(b<0)break;hostByte(uint8_t(b));}
   now=time_us_64();
   if((playing||upload.phase!=Upload::Idle)&&now-lastRx>3000000)stop(0x17);
+  if(live&&now-lastRx>10000000)stop(0x17);
   // One event per pass: serial commands stay responsive between USB transfers.
   playback();
   now=time_us_64();

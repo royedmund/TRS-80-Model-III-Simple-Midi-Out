@@ -45,6 +45,10 @@ Test PICOOTGTEST.uf2 before flashing PICOOTG.uf2. The standalone test does not a
 
 [MIDITRAK/CMD](MIDITRAK/MIDITRAK.CMD) plays full original MIDI files, with 16-channel block-graphics activity meters using optional PICOOTGV firmware. Existing MIDIPLAY and PICOOTG remain supported; no editing or conversion. [Build and controls](MIDITRAK/README.md).
 
+## Shared interface for all Model III MIDI projects
+
+[Live MIDI and file playback protocol](INTERFACE.md). The central firmware now has an experimental v0.4 live MIDI mode for games and native score players; use the Visual build for a single firmware with file playback, live audio and MIDITRAK telemetry. Older hardware implementations are not supported.
+
 ## Hardware
 
 MAX3232 at 3.3 V; Pico UART1 GP4 TX / GP5 RX; bidirectional serial, 19200 baud (or matching 9600), 8N1. Native USB OTG connects to the USB MIDI adapter. Regulated external 5 V to VBUS pin 40, ground pin 38. Disconnect external supply and OTG before PC flashing; disconnect PC before restoring external power. Never connect RS-232 voltage directly to GPIO.
