@@ -19,6 +19,183 @@ flowchart TD
 
 Original MIDI files are uploaded read-only in 128-byte CRC16-protected blocks. The Pico validates and schedules SMF Format 0/1 (PPQN), up to 64 tracks and 256 KiB per file. All 16 MIDI channels, tempo changes, running status and automatic GM1 reset are supported. Selected complete universal SysEx is forwarded; unsupported SysEx is counted and skipped. Formal GM1 compliance is not claimed.
 
+## Software architecture and MIDI data flow
+
+The TRS-80 is the file browser, reliable file-transfer client and playback controller. The Pico 2 is a dedicated real-time MIDI coprocessor: it receives the entire original Standard MIDI File (SMF) before playback, validates it, merges tracks and schedules MIDI events independently of the Z80. The sound module, not the Pico or TRS-80, generates analogue audio.
+
+### MIDIPLAY/CMD — Z80 software flow
+
+```mermaid
+flowchart TD
+    A["Start MIDIPLAY/CMD"] --> B["Browse FreHD SD card and select .MID file"]
+    B --> C["Configure RS-232: 19200 or 9600 baud, 8N1"]
+    C --> D["Handshake A5h / ACK 06h"]
+    D --> E["Send 32-bit file length and CRC16"]
+    E --> F["Read up to 128 bytes from FreHD"]
+    F --> G["Send 42h, data and CRC16"]
+    G --> H{"Pico response"}
+    H -->|"CRC NAK 16h; attempts remain"| G
+    H -->|"ACK 06h"| I{"Entire file uploaded?"}
+    H -->|"Other error or retry limit"| X["Abort transfer; report error"]
+    I -->|"No"| F
+    I -->|"Yes"| J["55h: query Pico buffer usage"]
+    J --> K["50h: validate and PLAY"]
+    K --> L{"Accepted? (10h)"}
+    L -->|"No"| X
+    L -->|"Yes"| M["Poll status 3Fh; check keyboard"]
+    M --> N{"Playback state"}
+    N -->|"10h playing"| M
+    N -->|"11h complete"| B
+    N -->|"CLEAR / BREAK"| O["18h cancel: return to list / exit"]
+    N -->|"Fault or timeout"| P["Report error; return to list"]
+```
+
+[MIDIPLAY.ASM](MIDIPLAY/MIDIPLAY.ASM) uses a 256-byte FreHD sector buffer and a 128-byte transfer buffer. It reads the original file without converting it or writing to the SD card. A file can therefore be much larger than the TRS-80's 48 KB RAM. Up to three attempts per block are permitted, and retries occur only following explicit CRC rejection. A missing ACK aborts the transfer. CLEAR or BREAK during upload aborts the client; allow four seconds for the firmware watchdog before retrying.
+
+### Pico 2 — internal firmware architecture
+
+```mermaid
+flowchart TD
+    RX["UART1 RX · GP5"] --> IRQ["UART interrupt handler"]
+    IRQ --> RING["8 KiB RX ring buffer"]
+    RING --> CTRL["Main loop / serial command dispatcher"]
+    CTRL --> UP["Upload state machine · CRC16"]
+    UP --> RAM["256 KiB SRAM file arena"]
+    UP --> RESP["ACK / NAK / status replies"]
+    CTRL --> RESP
+    RESP --> TX["UART1 TX · GP4"]
+    RAM --> SMF["SMF validation · Format 0/1 · PPQN"]
+    SMF --> MERGE["Per-track cursors · running status · merge by absolute tick"]
+    MERGE --> TIME["Real-time scheduler · tempo and tick-to-microsecond conversion"]
+    TIME --> ENC["USB MIDI 1.0 event packet encoder"]
+    CTRL --> CLEAN["GM1 reset / cancellation / note cleanup / watchdog"]
+    CLEAN --> ENC
+    ENC --> USB["Native RP2350 USB host · bulk OUT · 1 ms pacing"]
+    USB --> LEK["LEKATO USB MIDI interface"]
+    LEK --> DIN["DIN MIDI · 31250 baud"]
+    DIN --> SOUND["Roland SC-55 or other GM sound module"]
+    CTRL -.-> LIVE["Optional v0.4 live MIDI decoder"]
+    LIVE -.-> ENC
+    TIME -.-> VIS["Optional Visual build activity telemetry"]
+    VIS -.-> RESP
+    CTRL -.-> DEBUG["UART0 diagnostic log · 115200 baud"]
+```
+
+| Source | Responsibility |
+|---|---|
+| [player.cpp](Pico2/OTG/firmware/player.cpp) | Main loop, UART IRQ/ring buffer, command dispatch, playback, watchdog, GM1 reset, note cleanup and USB error handling |
+| [upload.hpp](Pico2/OTG/firmware/upload.hpp) | Stop-and-wait transfer protocol, CRC16 and SRAM file storage |
+| [smf.hpp](Pico2/OTG/firmware/smf.hpp) | SMF validation, variable-length delta times, per-track running status, track merging and rational tick-to-microsecond timing |
+| [otg_midi.c](Pico2/OTG/firmware/otg_midi.c) | USB device enumeration, configuration and four-byte MIDI event packet transmission |
+| [midi_desc.c](Pico2/OTG/firmware/midi_desc.c) | USB MIDI descriptor processing and endpoint discovery |
+| [usb_hcd.c](Pico2/OTG/firmware/usb_hcd.c) | Native RP2350 USB host controller driver |
+| [visual.hpp](Pico2/OTG/firmware/visual.hpp) | Optional MIDITRAK channel activity telemetry |
+| [live_midi.hpp](Pico2/OTG/firmware/live_midi.hpp) | Experimental live MIDI decoder for games and native score players |
+
+The Pico validates the complete SMF, then reopens the track cursors for playback. Format 1 tracks are merged in absolute-tick order (ties resolved by track index). Tempo starts at 500,000 microseconds per quarter note (120 BPM) and changes when tempo meta-events occur. The scheduler preserves fractional timing remainders. The player sends a GM1 reset and waits 100 ms before music playback. It forwards channel voice events and selected complete universal SysEx; unsupported SysEx is skipped and counted. USB MIDI OUT is paced with a minimum 1 ms gap between packets to accommodate the downstream DIN connection.
+
+### Bidirectional serial protocol
+
+```mermaid
+sequenceDiagram
+    participant T as TRS-80 MIDIPLAY
+    participant P as Pico 2 PICOOTG
+    participant U as USB MIDI adapter
+    participant S as GM sound module
+    T->>P: A5h handshake
+    P-->>T: 06h ACK if ready
+    T->>P: 4-byte LE size + 2-byte BE CRC16
+    P-->>T: 06h ACK
+    loop Until entire file is uploaded
+        T->>P: 42h + up to 128 data bytes + CRC16
+        alt CRC valid
+            P-->>T: 06h ACK
+        else CRC mismatch
+            P-->>T: 16h NAK (retry same block)
+        end
+    end
+    T->>P: 55h buffer usage query
+    P-->>T: 80h + percentage of file arena used
+    T->>P: 50h PLAY
+    Note over P: Validate complete SMF
+    P-->>T: 10h playing (15h if rejected)
+    P->>U: GM1 reset
+    U->>S: DIN MIDI
+    loop During playback
+        P->>U: Scheduled USB MIDI events
+        U->>S: DIN MIDI messages
+        T->>P: 3Fh status poll / heartbeat
+        P-->>T: 10h playing
+    end
+    P->>U: Release pedals / All Notes Off
+    U->>S: MIDI cleanup
+    T->>P: 3Fh status poll
+    P-->>T: 11h complete / idle
+```
+
+This sequence shows the normal successful file-playback path, with CRC retry. The status reply and final note-cleanup operations can overlap. The final block may contain fewer than 128 bytes. CRC is CRC-16/CCITT-FALSE (polynomial 0x1021, initial 0xFFFF), transmitted most significant byte first. No RTS/CTS is used. Both RS-232 directions are required.
+
+| Hex byte | Direction | Meaning |
+|---|---|---|
+| A5 | TRS → Pico | Start upload handshake |
+| 06 | Pico → TRS | ACK |
+| 16 | Pico → TRS | CRC rejection; retry data block only |
+| 42 | TRS → Pico | Begin data block |
+| 55 | TRS → Pico | File arena utilisation query |
+| 50 | TRS → Pico | Validate and play uploaded file |
+| 3F | TRS → Pico | Status query / heartbeat |
+| 18 | TRS → Pico | Cancel |
+| 10 | Pico → TRS | Playing |
+| 11 | Pico → TRS | Complete / idle |
+| 12 | Pico → TRS | Cancelled |
+| 15 | Pico → TRS | Device / protocol / playback fault |
+| 17 | Pico → TRS | Playback watchdog timeout (also size rejection during header validation) |
+
+The file-playback watchdog stops playback or upload after three seconds without host input. Normal completion releases pedals and sends All Notes Off; cancellation uses emergency cleanup if USB is still usable. A USB fault can require reconnecting the adapter and using the synthesizer panic function.
+
+### Example: one MIDI event from file to sound
+
+```mermaid
+flowchart TD
+    F["SMF bytes: 00 90 3C 64<br/>Delta time 0, channel 1, note 60, velocity 100"]
+    F --> P["SMF parser and real-time scheduler<br/>Decode event and wait until its scheduled time"]
+    P --> U["USB MIDI event packet: 09 90 3C 64<br/>Cable 0 / CIN 9 followed by three MIDI bytes"]
+    U --> L["LEKATO USB MIDI adapter<br/>Remove USB event framing"]
+    L --> D["DIN MIDI bytes: 90 3C 64<br/>Note On, middle C, velocity 100"]
+    D --> S["Roland SC-55<br/>Generate audio using the selected instrument"]
+```
+
+### Division of responsibilities
+
+| Function | TRS-80 | Pico 2 |
+|---|:---:|:---:|
+| User interface and FreHD browsing | Yes | |
+| File selection and block reading | Yes | |
+| CRC16 transfer and acknowledgements | Yes | Yes |
+| Complete MIDI file storage | | Yes |
+| SMF validation, track merge and running status | | Yes |
+| Tempo changes and real-time event scheduling | | Yes |
+| GM1 reset and MIDI note cleanup | | Yes |
+| USB MIDI packet generation and native USB host | | Yes |
+| Playback control, cancellation and status | Yes | Yes |
+
+| Parameter | Value |
+|---|---|
+| TRS-80 RAM | 48 KB |
+| Pico 2 SRAM | 520 KB |
+| Pico UART receive ring | 8 KiB |
+| Maximum MIDI file size | 256 KiB |
+| Upload block | Up to 128 bytes |
+| SMF tracks | Up to 64 |
+| MIDI channels | 16 |
+| RS-232 | 19200 baud default; 9600 alternative; 8N1 |
+| DIN MIDI | 31250 baud |
+
+**Architectural advantage:** RS-232 bandwidth limits initial file upload time, not the continuous stream of musical events during file playback. After upload the Pico schedules music independently, while MIDIPLAY remains responsible for status polling and cancellation. USB transfer overhead, DIN MIDI bandwidth and event density can still affect timing.
+
+These diagrams describe the current v0.4 source architecture, not a newly tested firmware binary. The known-working file-playback checkpoint is v0.2.1; v0.4 cross-compilation and hardware verification remain pending. See the [working baseline](Pico2/OTG/WORKING-BASELINE.md) and [shared interface protocol](INTERFACE.md).
+
+
 ## Build and use
 
 - [MIDIPLAY.CMD](MIDIPLAY/MIDIPLAY.CMD) — 3,270-byte LDOS executable; [source and player guide](MIDIPLAY/README.md).
