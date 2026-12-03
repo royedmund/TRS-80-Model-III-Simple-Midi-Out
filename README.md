@@ -41,6 +41,10 @@ cd .\Pico2\OTG\firmware
 
 Test PICOOTGTEST.uf2 before flashing PICOOTG.uf2. The standalone test does not accept MIDIPLAY uploads.
 
+## MIDITRACK (experimental)
+
+[MIDITRACK/CMD](MIDITRACK/MIDITRACK.CMD) is a separate four-channel pattern editor with in-memory MIDI generation and playback through existing PICOOTG. [Build and controls](MIDITRACK/README.md). MIDIPLAY remains unchanged.
+
 ## Hardware
 
 MAX3232 at 3.3 V; Pico UART1 GP4 TX / GP5 RX; bidirectional serial, 19200 baud (or matching 9600), 8N1. Native USB OTG connects to the USB MIDI adapter. Regulated external 5 V to VBUS pin 40, ground pin 38. Disconnect external supply and OTG before PC flashing; disconnect PC before restoring external power. Never connect RS-232 voltage directly to GPIO.
