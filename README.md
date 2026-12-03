@@ -28,7 +28,7 @@ Original MIDI files are uploaded read-only in 128-byte CRC16-protected blocks. T
 - [MIDIPLAY.CMD](MIDIPLAY/MIDIPLAY.CMD) — 3,270-byte LDOS executable; [source and player guide](MIDIPLAY/README.md).
 - [PICOOTG and PICOOTGTEST](Pico2/OTG/README.md) — firmware, wiring, Windows 11 build and diagnostics.
 - [Known-working firmware checkpoint](Pico2/OTG/WORKING-BASELINE.md).
-- [GM1 Format 0 demo](Shared/demos/GM1FMT0.MID) and [GM1 Format 1 demo](Shared/demos/GM1FMT1.MID).
+- [Original synthesizer demonstration collection](Demos/README.md) — Roland SC-55, Yamaha EMT-10 and Roland GAIA SH-01.
 
 Windows 11, Python 3 and Pico SDK 2.3.0:
 
