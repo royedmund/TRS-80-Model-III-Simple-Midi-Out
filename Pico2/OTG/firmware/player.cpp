@@ -141,21 +141,34 @@ static void hostByte(uint8_t b){
 int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
- printf("PICOOTG v0.2.1 experimental GM1 baud=%u (no TinyUSB)\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.2.2 experimental GM1 baud=%u (no TinyUSB)\n",unsigned(SERIAL_BAUD));
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
  irq_set_exclusive_handler(UART1_IRQ,drain);irq_set_enabled(UART1_IRQ,true);uart_set_irq_enables(uart1,true,false);
- hcd_init();nextAttach=time_us_64()+150000;
+ hcd_init();nextAttach=0;
+ int lastSpeed=-1;
  printf("USB host initialized; waiting for full-speed device\n");
  for(;;){
   uint64_t now=time_us_64();
-  if(hcd_port_speed()!=HCD_SPEED_FULL){
+  const auto speed=hcd_port_speed();
+  if(int(speed)!=lastSpeed){
+   lastSpeed=int(speed);
+   printf("USB port speed=%d SIE=%08lx\n",lastSpeed,(unsigned long)hcd_status_raw());
+  }
+  if(speed!=HCD_SPEED_FULL){
    if(mounted){stop(0x15);mounted=false;cleanup=80;terminateSysex=false;}
-   if(hcd_port_speed()==HCD_SPEED_NONE){if(attached){attached=false;hcd_init();}nextAttach=now+150000;}
-  }else if(!mounted&&now>=nextAttach){
-   attached=true;printf("USB full-speed detected; resetting bus\n");hcd_bus_reset();mounted=otg_enumerate();
-   if(mounted){status=0x11;cleanup=80;gentleCleanup=false;readyAt=time_us_64()+500000;nextTx=0;printf("USB configured; 500ms settle, no startup MIDI burst\n");}
-   else{nextAttach=UINT64_MAX;printf("Enumeration failed; unplug/replug\n");}
+   if(speed==HCD_SPEED_NONE){
+    if(attached){attached=false;hcd_init();}
+    nextAttach=0;
+   }else if(!attached)nextAttach=0;
+  }else if(!mounted&&!attached){
+   // Match standalone test: wait from first full-speed detection, not last absence.
+   if(!nextAttach){nextAttach=now+150000;printf("USB full-speed detected; settling 150ms\n");}
+   else if(now>=nextAttach){
+    attached=true;printf("USB resetting bus\n");hcd_bus_reset();mounted=otg_enumerate();
+    if(mounted){status=0x11;cleanup=80;gentleCleanup=false;readyAt=time_us_64()+500000;nextTx=0;printf("USB configured; 500ms settle, no startup MIDI burst\n");}
+    else{nextAttach=UINT64_MAX;printf("Enumeration failed; unplug/replug\n");}
+   }
   }
   if(lost){++uartFaults;uint32_t i=save_and_disable_interrupts();tail=head;lost=false;restore_interrupts(i);printf("UART1 RX error/overrun; count=%lu\n",(unsigned long)uartFaults);stop(0x15);}
   for(unsigned i=0;i<32;++i){int b=readHost();if(b<0)break;hostByte(uint8_t(b));}
@@ -165,8 +178,8 @@ int main(){
   playback();
   now=time_us_64();
   if(now-lastReport>=2000000){lastReport=now;
-   printf("USB=%u state=%02x used=%lu events=%lu late=%lu skipped=%lu packets=%lu errors=%lu cleanup=%u ready=%u uartRx=%lu handshakes=%lu uartFault=%lu\n",unsigned(mounted),unsigned(status),(unsigned long)upload.used,(unsigned long)events,(unsigned long)late,(unsigned long)skipped,(unsigned long)otg_packets(),(unsigned long)otg_failures(),cleanup,unsigned(ready()),(unsigned long)hostBytes,(unsigned long)handshakes,(unsigned long)uartFaults);
+   printf("USB=%u state=%02x used=%lu events=%lu late=%lu skipped=%lu packets=%lu errors=%lu cleanup=%u ready=%u uartRx=%lu handshakes=%lu uartFault=%lu speed=%d SIE=%08lx\n",unsigned(mounted),unsigned(status),(unsigned long)upload.used,(unsigned long)events,(unsigned long)late,(unsigned long)skipped,(unsigned long)otg_packets(),(unsigned long)otg_failures(),cleanup,unsigned(ready()),(unsigned long)hostBytes,(unsigned long)handshakes,(unsigned long)uartFaults,int(hcd_port_speed()),(unsigned long)hcd_status_raw());
   }
-  gpio_put(PICO_DEFAULT_LED_PIN,ready()&&cleanup==80);
+  gpio_put(PICO_DEFAULT_LED_PIN,ready()&&cleanup==80 ? true : !attached && ((now/250000)&1));
  }
 }
