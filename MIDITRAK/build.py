@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Two-pass Z80 assembler for MIDITRACK and LDOS CMD records."""
+"""Two-pass Z80 assembler for MIDITRAK and LDOS CMD records."""
 from pathlib import Path
 import re,struct
 root=Path(__file__).resolve().parent
-name='MIDITRACK'
+name='MIDITRAK'
 lines=(root/(name+'.ASM')).read_text(encoding='utf-8').splitlines()
 symbols={}; origin=0x6000
 r8={r:i for i,r in enumerate(['b','c','d','e','h','l','(hl)','a'])}
@@ -53,7 +53,7 @@ def assemble(passno):
    if x in r8:return [base+r8[x]]
    return [{'and':0xe6,'or':0xf6,'xor':0xee,'cp':0xfe,'sub':0xd6}[op],val(x)&255]
   if op in ('bit','res'):return [0xcb,(0x40 if op=='bit' else 0x80)+8*val(a[0])+r8[a[1]]]
-  if op=="srl":return [0xcb,0x38+r8[a[0]]]
+  if op in ("srl","rr"):return [0xcb,(0x38 if op=="srl" else 0x18)+r8[a[0]]]
   if op=='jp':return ([0xc3]+w(val(a[0]))) if len(a)==1 else [0xc2+8*conds[a[0]]+0]+w(val(a[1]))
   if op=='call':return [0xcd]+w(val(a[0]))
   if op=='ret':return [0xc9] if not a else [0xc0+8*conds[a[0]]]

@@ -41,9 +41,9 @@ cd .\Pico2\OTG\firmware
 
 Test PICOOTGTEST.uf2 before flashing PICOOTG.uf2. The standalone test does not accept MIDIPLAY uploads.
 
-## MIDITRACK (experimental)
+## MIDITRAK (experimental)
 
-[MIDITRACK/CMD](MIDITRACK/MIDITRACK.CMD) is a separate four-channel pattern editor with in-memory MIDI generation and playback through existing PICOOTG. [Build and controls](MIDITRACK/README.md). MIDIPLAY remains unchanged.
+[MIDITRAK/CMD](MIDITRAK/MIDITRAK.CMD) is a separate four-channel pattern editor with editable MIDI excerpt import, in-memory MIDI generation and playback through existing PICOOTG. [Build and controls](MIDITRAK/README.md). MIDIPLAY remains unchanged.
 
 ## Hardware
 
