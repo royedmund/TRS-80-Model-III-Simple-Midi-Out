@@ -8,6 +8,10 @@
 #include "usb_hcd.h"
 #include "otg_midi.h"
 #include "upload.hpp"
+#ifdef MIDI_VISUAL
+#include "visual.hpp"
+static VisualActivity activity;
+#endif
 #ifndef SERIAL_BAUD
 #define SERIAL_BAUD 19200
 #endif
@@ -47,6 +51,9 @@ static void reply(uint8_t b){uart_putc_raw(uart1,char(b));}
 static void stop(uint8_t s){
  if(playing){cleanup=0;gentleCleanup=s==0x11;terminateSysex=have&&ev.status==0xf0&&pos>0;}
  playing=have=gmInit=false;pos=0;upload.reset();status=s;
+#ifdef MIDI_VISUAL
+ activity.clear();
+#endif
  printf("STOP %02x events=%lu late=%lu skipped=%lu\n",unsigned(s),(unsigned long)events,(unsigned long)late,(unsigned long)skipped);
 }
 static void fault(){
@@ -101,6 +108,9 @@ static void playback(){
  }
  if(ev.status<0xf0){
   if(packet(ev.status>>4,ev.status,ev.a,ev.n==2?ev.b:0)){
+   #ifdef MIDI_VISUAL
+   activity.observe(ev.status,ev.a,ev.n==2?ev.b:0);
+#endif
    if(now-startAt-timeline.us>10000)++late;
    have=false;
   }return;
@@ -111,11 +121,23 @@ static void playback(){
  for(unsigned i=0;i<n;++i){unsigned j=pos+i;p[i]=j?ev.body[j-1]:0xf0;}
  if(packet(left>3?4:uint8_t(4+n),p[0],p[1],p[2])){
   pos+=n;
-  if(pos==total){if(ev.len==5&&ev.body[0]==0x7e&&ev.body[2]==9)startAt+=100000;have=false;pos=0;}
+  if(pos==total){if(ev.len==5&&ev.body[0]==0x7e&&ev.body[2]==9){startAt+=100000;
+#ifdef MIDI_VISUAL
+   activity.clear();
+#endif
+  }have=false;pos=0;}
  }
 }
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+#ifdef MIDI_VISUAL
+ if(b==0x57&&(playing||upload.phase==Upload::Idle)){
+  uint8_t frame[32];activity.snapshot(frame);reply(status);
+  for(uint8_t v:frame)reply(v);
+  return;
+ }
+ if(b==0x56&&!playing&&upload.phase==Upload::Idle){reply(0x56);return;}
+#endif
  if(playing){
   if(b==0x18){stop(0x12);reply(status);}
   else if(b==0x3f)reply(status);
@@ -133,6 +155,9 @@ static void hostByte(uint8_t b){
   if(ready()&&cleanup==80&&smf.validate(arena,upload.size)){
    timeline={};timeline.ppqn=smf.ppqn;events=late=skipped=0;pos=0;
    have=false;playing=gmInit=true;status=0x10;lastRx=time_us_64();
+#ifdef MIDI_VISUAL
+   activity.clear();
+#endif
   }else{upload.reset();status=0x15;}
   reply(status);return;
  }
@@ -141,7 +166,12 @@ static void hostByte(uint8_t b){
 int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
+ #ifdef MIDI_VISUAL
+ printf("PICOOTGV v0.3 visual telemetry GM1 baud=%u\n",unsigned(SERIAL_BAUD));
+ activity.clear();
+#else
  printf("PICOOTG v0.2.2 experimental GM1 baud=%u\n",unsigned(SERIAL_BAUD));
+#endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
  irq_set_exclusive_handler(UART1_IRQ,drain);irq_set_enabled(UART1_IRQ,true);uart_set_irq_enables(uart1,true,false);

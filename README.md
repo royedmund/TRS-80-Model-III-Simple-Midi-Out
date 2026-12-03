@@ -41,9 +41,9 @@ cd .\Pico2\OTG\firmware
 
 Test PICOOTGTEST.uf2 before flashing PICOOTG.uf2. The standalone test does not accept MIDIPLAY uploads.
 
-## MIDITRAK (experimental)
+## MIDITRAK — graphical MIDI player (experimental)
 
-[MIDITRAK/CMD](MIDITRAK/MIDITRAK.CMD) is a separate four-channel pattern editor with editable MIDI excerpt import, in-memory MIDI generation and playback through existing PICOOTG. [Build and controls](MIDITRAK/README.md). MIDIPLAY remains unchanged.
+[MIDITRAK/CMD](MIDITRAK/MIDITRAK.CMD) plays full original MIDI files, with 16-channel block-graphics activity meters using optional PICOOTGV firmware. Existing MIDIPLAY and PICOOTG remain supported; no editing or conversion. [Build and controls](MIDITRAK/README.md).
 
 ## Hardware
 

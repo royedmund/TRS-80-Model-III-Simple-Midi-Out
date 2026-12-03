@@ -62,3 +62,6 @@ Normal end releases pedals and sends All Notes Off. Cancel uses emergency cleanu
 A5 -> 06 confirms handshake; A5 -> 15 means not ready. State 10 playing, 11 complete/idle, 12 cancelled, 15 fault, 17 timeout. Monitor ready, uartRx, uartFault, packets, errors, late and skipped. v0.2.2 adds port speed and raw SIE status. USB MIDI IN is descriptor discovery only; no hubs, alternate settings or MIDI 2.0. Startup intermittency and late events remain under investigation.
 
 Descriptor test: `cc -std=c11 -Wall -Wextra midi_desc.c test_midi_desc.c -o test_midi_desc` then run.
+
+## Optional visualiser build
+` .\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean` builds PICOOTGV.uf2 from shared player source with optional MIDI activity telemetry. See [MIDITRAK](../../MIDITRAK/README.md) for protocol, compatibility and controls. Ordinary PICOOTG and Test builds do not enable this feature. Experimental; not hardware tested.
