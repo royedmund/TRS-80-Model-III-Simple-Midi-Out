@@ -17,6 +17,8 @@ cd Pico2\OTG\firmware
 
 Flash build-19200/PICOOTGV.uf2 after backing up the working UF2. This optional build uses the current v0.2.2 player source, not the hardware-verified v0.2.1 binary. Existing MIDIPLAY and PICOOTG targets retain their protocol and behavior; Both still builds original Test and Player. Hardware verification pending.
 
+For complete Windows build, flashing and diagnostic steps, see the [PICOOTGV firmware guide](../Pico2/OTG/README.md#picootgv-visualiser--windows-11).
+
 ## Telemetry protocol
 Idle command 56h -> 56h capability byte; older firmware silently ignores it, host times out once and uses ordinary 3Fh polling. During playback (or after it finishes in idle), command 57h -> status byte plus 32 bytes, sixteen pairs velocity 0..127 / note 0..127 or FFh if none. Snapshot clears transient peaks; held notes remain. Host consumes complete frame before drawing or checking stop keys. Existing 3Fh, A5h, upload, play and cancel unchanged. No unsolicited bytes. 33 bytes per snapshot: about 17 ms at 19200 baud, 34 ms at 9600. UART FIFO and rendering timing require hardware confirmation.
 

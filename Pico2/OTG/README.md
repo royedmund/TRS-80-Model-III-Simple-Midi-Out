@@ -7,6 +7,7 @@ PICOOTGTEST and PICOOTG share the register-based USB host driver derived from Da
 | PICOOTGTEST v0.2 | 32 successful USB transfers, zero errors |
 | PICOOTG v0.2.1 | Audible hardware playback reported |
 | PICOOTG v0.2.2 | Current diagnostic source; hardware test pending |
+| PICOOTGV v0.3 | Optional 16-channel visualisation; build and hardware validation pending |
 
 [Working baseline](WORKING-BASELINE.md). Keep the working v0.2.1 UF2 backed up.
 
@@ -63,5 +64,45 @@ A5 -> 06 confirms handshake; A5 -> 15 means not ready. State 10 playing, 11 comp
 
 Descriptor test: `cc -std=c11 -Wall -Wextra midi_desc.c test_midi_desc.c -o test_midi_desc` then run.
 
-## Optional visualiser build
-` .\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean` builds PICOOTGV.uf2 from shared player source with optional MIDI activity telemetry. See [MIDITRAK](../../MIDITRAK/README.md) for protocol, compatibility and controls. Ordinary PICOOTG and Test builds do not enable this feature. Experimental; not hardware tested.
+## PICOOTGV visualiser — Windows 11
+
+Build the optional firmware for [MIDITRAK](../../MIDITRAK/README.md) using the existing Pico SDK 2.3.0 environment:
+
+```powershell
+. "$env:USERPROFILE\.pico-sdk\picorc.ps1"
+cd D:\Downloads\TRS-80-Model-III-Simple-Midi-Out
+git pull --ff-only origin main
+cd .\Pico2\OTG\firmware
+.\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean
+explorer .\build-19200
+```
+
+Output: `build-19200\PICOOTGV.uf2`. The script reports the file and SHA-256 hash. Keep a separate backup of the known-working UF2 before building with -Clean or flashing. The optional Visual target uses the current v0.2.2 player source, not the verified v0.2.1 binary.
+
+Disconnect external VBUS power and the OTG adapter. Hold BOOTSEL while connecting the Pico 2 to the PC, release it, and copy PICOOTGV.uf2 to the BOOTSEL drive. Disconnect the PC USB cable before restoring OTG and external power.
+
+Monitor UART0 through the existing 3.3 V FT232 connection:
+
+```powershell
+python -m serial.tools.miniterm COM12 115200 --raw
+```
+
+Replace COM12 if necessary. Expected banner: `PICOOTGV v0.3 visual telemetry GM1 baud=19200`. Wait for USB enumeration and a solid ready LED.
+
+Copy [MIDITRAK.CMD](../../MIDITRAK/MIDITRAK.CMD) to FreHD SD and run:
+
+```text
+IMPORT2 MIDITRAK.CMD MIDITRAK/CMD
+MIDITRAK
+```
+
+Select a file and press Enter at 19200 baud. CLEAR returns to the list; BREAK exits.
+
+| Build target | UF2 output |
+|---|---|
+| Test | PICOOTGTEST.uf2 |
+| Player | PICOOTG.uf2 |
+| Visual | PICOOTGV.uf2 |
+| Both | PICOOTGTEST.uf2 and PICOOTG.uf2 |
+
+The original MIDIPLAY executable is unchanged. The Visual build adds optional polled telemetry without changing the standard upload commands. Ordinary PICOOTG and Test builds do not enable this feature. MIDITRAK can use standard PICOOTG with a static playback display. Firmware cross-compilation and physical visualiser testing have not yet been confirmed.
