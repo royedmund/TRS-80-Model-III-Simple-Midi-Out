@@ -2,7 +2,7 @@
 
 General MIDI Level 1 playback on a 48 KB TRS-80 Model III running LDOS 5.3.1 with FreHD. The Raspberry Pi Pico 2 acts as a native USB MIDI host and real-time MIDI coprocessor.
 
-First audible end-to-end playback reported on 3 December 2026 with PICOOTG v0.2.1, a LEKATO USB MIDI adapter and Roland SC-55. The current v0.2.2 connection-diagnostic firmware is not hardware verified. Preserve the working UF2; see the [working baseline](Pico2/OTG/WORKING-BASELINE.md) for the exact source revision.
+First audible end-to-end playback reported on 3 December 2026 with PICOOTG v0.2.1, a LEKATO USB MIDI adapter and Roland SC-55. The current v0.4 firmware adds live MIDI for games and native score players to the v0.2.2 diagnostic source; the Visual target also supports MIDITRAK telemetry. This new firmware is not yet cross-compiled or hardware verified. Preserve the working UF2; see the [working baseline](Pico2/OTG/WORKING-BASELINE.md) for the exact source revision.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ Original MIDI files are uploaded read-only in 128-byte CRC16-protected blocks. T
 ## Build and use
 
 - [MIDIPLAY.CMD](MIDIPLAY/MIDIPLAY.CMD) — 3,270-byte LDOS executable; [source and player guide](MIDIPLAY/README.md).
-- [PICOOTG and PICOOTGTEST](Pico2/OTG/README.md) — firmware, wiring, Windows 11 build and diagnostics.
+- [PICOOTGV, PICOOTG and PICOOTGTEST](Pico2/OTG/README.md) — firmware, wiring, Windows 11 build and diagnostics.
 - [Known-working firmware checkpoint](Pico2/OTG/WORKING-BASELINE.md).
 - [Original synthesizer demonstration collection](Demos/README.md) — Roland SC-55, Yamaha EMT-10 and Roland GAIA SH-01.
 
@@ -36,10 +36,11 @@ Windows 11, Python 3 and Pico SDK 2.3.0:
 git pull --ff-only origin main
 python .\MIDIPLAY\build.py
 cd .\Pico2\OTG\firmware
-.\Build-PicoOTG.ps1 -Target Both -Baud 19200 -Clean
+.\Build-PicoOTG.ps1 -Target Test -Baud 19200 -Clean
+.\Build-PicoOTG.ps1 -Target Visual -Baud 19200
 ```
 
-Test PICOOTGTEST.uf2 before flashing PICOOTG.uf2. The standalone test does not accept MIDIPLAY uploads.
+Back up the known-working UF2 before a clean build. Test PICOOTGTEST.uf2 before flashing the common PICOOTGV.uf2. The standalone test does not accept MIDIPLAY uploads. The Player target is available for file/live playback without visual telemetry; it is built from the same firmware source.
 
 ## MIDITRAK — graphical MIDI player (experimental)
 
@@ -47,7 +48,7 @@ Test PICOOTGTEST.uf2 before flashing PICOOTG.uf2. The standalone test does not a
 
 ## Shared interface for all Model III MIDI projects
 
-[Live MIDI and file playback protocol](INTERFACE.md). The central firmware now has an experimental v0.4 live MIDI mode for games and native score players; use the Visual build for a single firmware with file playback, live audio and MIDITRAK telemetry. Older hardware implementations are not supported.
+[Live MIDI and file playback protocol](INTERFACE.md). The central firmware now has an experimental v0.4 live MIDI mode for games and native score players; use the Visual build for a single firmware with file playback, live audio and MIDITRAK telemetry. Older hardware implementations are not supported. The [migration checkpoint](INTERFACE.md#project-migration-checkpoint--3-december-2026) records the related repository revisions and outstanding build/testing requirements. Use 8.3 filenames for all files transferred to LDOS.
 
 ## Hardware
 
