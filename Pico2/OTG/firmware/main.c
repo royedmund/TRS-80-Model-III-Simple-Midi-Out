@@ -16,7 +16,7 @@ static bool scale(void){
 }
 int main(void){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
- sleep_ms(1000);printf("PICOOTGTEST v0.2 - native RP2350 host, no TinyUSB\n");
+ sleep_ms(1000);printf("PICOOTGTEST v0.2 - native RP2350 host\n");
  hcd_init();
  for(;;){
   gpio_put(PICO_DEFAULT_LED_PIN,0);

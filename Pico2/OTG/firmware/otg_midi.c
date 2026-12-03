@@ -1,4 +1,4 @@
-// MIT. Standalone native RP2350 USB MIDI host test, no TinyUSB.
+// MIT. Standalone native RP2350 USB MIDI host test.
 #include <stdio.h>
 #include <stdint.h>
 #include "pico/stdlib.h"

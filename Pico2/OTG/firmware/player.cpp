@@ -141,7 +141,7 @@ static void hostByte(uint8_t b){
 int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
- printf("PICOOTG v0.2.2 experimental GM1 baud=%u (no TinyUSB)\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.2.2 experimental GM1 baud=%u\n",unsigned(SERIAL_BAUD));
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
  irq_set_exclusive_handler(UART1_IRQ,drain);irq_set_enabled(UART1_IRQ,true);uart_set_irq_enables(uart1,true,false);

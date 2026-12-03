@@ -6,9 +6,7 @@
 //     bit 1, EPn_IN = bit 2n, EPn_OUT = bit 2n+1. In host mode bit 0 reports
 //     EPX completion, and hardware-polled interrupt endpoint N (1..15) uses
 //     the EPn_IN/OUT positions: IN completion on bit 2N (OUT on 2N+1) --
-//     i.e. polled endpoint N -> bit 2*N, as expected. Corroborated by
-//     TinyUSB hcd_rp2040.c ("EPX is bit 0 & 1, IEP1 IN is bit 2, IEP1 OUT
-//     is bit 3, IEP2 IN is bit 4, ... etc", bit = 1 << (i * 2 + j)).
+//     i.e. polled endpoint N -> bit 2*N, as expected.
 //   - DPRAM 16-bit write support: structs/usb_dpram.h says of the DPSRAM:
 //     "4K of DPSRAM at beginning. Note this supports 8, 16, and 32 bit
 //     accesses" -- so io_rw_16 halfword writes to one half of a
@@ -43,10 +41,8 @@
 // DPRAM data-buffer layout (offsets from USBCTRL_DPRAM_BASE; the control/buffer
 // register area occupies the bottom 0x180):
 #define EPX_BUF_OFFSET    0x180u            // 2 x 64 bytes, EPX double buffer
-#define INT_EP_BUF_OFFSET 0x200u            // 64 bytes, hub interrupt endpoint
 #define INT_EP_BUF_STATUS_BIT USB_BUFF_STATUS_EP1_IN_BITS   // bit 2
 static uint8_t *const epx_buf    = (uint8_t *)(USBCTRL_DPRAM_BASE + EPX_BUF_OFFSET);
-static uint8_t *const int_ep_buf = (uint8_t *)(USBCTRL_DPRAM_BASE + INT_EP_BUF_OFFSET);
 
 // USB DPRAM is Device memory on the M33: every access must be naturally
 // aligned. Newlib's optimized memcpy uses unaligned word/halfword accesses
@@ -67,10 +63,9 @@ static void dpram_copy(void *dst, const void *src, uint32_t n) {
 // EP_CTRL_BUFFER_TYPE_LSB). SDK 2.2.0 defines no USB_TRANSFER_TYPE_* names
 // (verified: absent from regs/usb.h and structs/usb_dpram.h), so define them
 // here per the RP2350 datasheet: 0 control, 1 isochronous, 2 bulk,
-// 3 interrupt. Same values TinyUSB feeds this field (tusb_xfer_type_t).
+// 3 interrupt.
 #define USB_TRANSFER_TYPE_CONTROL   0u
 #define USB_TRANSFER_TYPE_BULK      2u
-#define USB_TRANSFER_TYPE_INTERRUPT 3u
 
 static uint8_t ep0_mps = 8;
 

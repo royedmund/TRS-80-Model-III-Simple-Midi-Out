@@ -1,5 +1,5 @@
 ; MIDIPLAY v1.0 experimental GM1 native SMF client. MIT. Model III / FreHD.
-; FreHD browser/read routines derived from maintained GMIDI.
+; FreHD browser/read routines retained from earlier MIT-licensed project code.
 ; A5 handshake, 4-byte little endian size + CRC, B blocks, P play.
 org 0x6000
 start:
