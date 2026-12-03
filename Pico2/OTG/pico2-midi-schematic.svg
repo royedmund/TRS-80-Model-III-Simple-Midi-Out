@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750" role="img" aria-label="Pico 2 RS-232 USB MIDI schematic">
+<defs><style>text{font-family:Arial,sans-serif;fill:#243447;font-size:14px} .heading{font-size:22px;font-weight:bold} .sub{font-size:16px;font-weight:bold} .small{font-size:12px} .wire{stroke:#1666aa;stroke-width:2.4;fill:none} .power{stroke:#b42c32;stroke-width:2.4;fill:none} .ground{stroke:#267447;stroke-width:2.4;fill:none} .sym{stroke:#34495e;stroke-width:2;fill:none} .box{stroke:#34495e;stroke-width:1.5} </style><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#1666aa"/></marker></defs>
+<rect width="1000" height="750" fill="#fdfdfa"/>
+<text x="500" y="30" text-anchor="middle" class="heading">TRS-80 Model III — Pico 2 USB MIDI interface</text>
+<text x="500" y="51" text-anchor="middle">19200 baud · 8N1 · 3.3 V UART · native USB host</text>
+<rect x="24" y="116" width="166" height="159" rx="5" fill="#eaf0f8" class="box"/>
+<text x="107" y="140" text-anchor="middle" class="sub">J1 · DB25 DTE</text>
+<text x="107" y="158" text-anchor="middle" class="small">TRS-80 Model III</text>
+<text x="180" y="187" text-anchor="end">2 TXD</text><text x="180" y="222" text-anchor="end">3 RXD</text><text x="180" y="257" text-anchor="end">7 GND</text>
+<rect x="300" y="96" width="260" height="199" rx="5" fill="#fff1d7" class="box"/>
+<text x="430" y="121" text-anchor="middle" class="sub">U1 · MAX3232</text><text x="430" y="140" text-anchor="middle" class="small">RS-232 / 3.3 V logic</text>
+<text x="310" y="177">13 R1IN</text><text x="550" y="177" text-anchor="end">R1OUT 12</text>
+<text x="310" y="212">14 T1OUT</text><text x="550" y="212" text-anchor="end">T1IN 11</text>
+<text x="310" y="257">15 GND</text><text x="550" y="280" text-anchor="end">VCC 16</text>
+<path d="M190 183H300 M560 183H684" class="wire" marker-end="url(#a)"/><path d="M300 218H190 M684 218H560" class="wire" marker-end="url(#a)"/>
+<path d="M300 183H408L408 174L430 183L408 192Z M442 183H560 M560 218H452L452 209L430 218L452 227Z M418 218H300" class="sym"/><circle cx="436" cy="183" r="5" class="sym"/><circle cx="424" cy="218" r="5" class="sym"/>
+<rect x="684" y="75" width="291" height="283" rx="5" fill="#e2f2e6" class="box"/>
+<text x="829" y="101" text-anchor="middle" class="sub">U2 · Raspberry Pi Pico 2</text><text x="829" y="121" text-anchor="middle" class="small">RP2350 · physical header pin numbers</text>
+<text x="694" y="187">7 · GP5 / UART1 RX</text><text x="694" y="222">6 · GP4 / UART1 TX</text><text x="694" y="257">8 · GND</text><text x="694" y="280">36 · 3V3 OUT</text>
+<text x="694" y="308">40 · VBUS</text><text x="694" y="335">38 · GND</text>
+<path d="M190 253H300" class="ground"/><path d="M300 253H280V314H649V253H684" class="ground"/><circle cx="280" cy="253" r="3.5" fill="#267447"/>
+<path d="M560 276H684" class="power"/>
+<text x="622" y="269" text-anchor="middle" class="small">3.3 V</text>
+<path d="M649 314V331H684" class="ground"/><circle cx="649" cy="314" r="3.5" fill="#267447"/>
+<rect x="24" y="350" width="166" height="70" rx="5" fill="#fbe7e6" class="box"/><text x="107" y="370" text-anchor="middle" class="sub">J2 · DC supply</text><text x="180" y="393" text-anchor="end">+5 V regulated</text><text x="180" y="412" text-anchor="end">GND</text>
+<path d="M190 389H665V304H684" class="power"/><path d="M190 408H260V314H280" class="ground"/>
+<text x="963" y="151" text-anchor="end">1 · GP0 TX</text><text x="963" y="173" text-anchor="end">3 · GND</text>
+<text x="960" y="349" text-anchor="end" class="small">Native micro USB</text>
+<path d="M829 358V375" class="sym"/><rect x="684" y="375" width="291" height="43" rx="5" fill="#eaf0f8" class="box"/><text x="829" y="393" text-anchor="middle" class="sub">J3 · Micro USB OTG</text><text x="829" y="408" text-anchor="middle" class="small">VBUS / D− / D+ / GND</text>
+<path d="M829 418V435" class="sym"/><rect x="684" y="435" width="291" height="43" rx="5" fill="#eaf0f8" class="box"/><text x="829" y="453" text-anchor="middle" class="sub">LEKATO USB–MIDI</text><text x="829" y="468" text-anchor="middle" class="small">DIN MIDI OUT → sound module MIDI IN</text>
+<rect x="24" y="442" width="590" height="272" rx="5" fill="#f7f8fa" class="box"/>
+<text x="40" y="466" class="sub">U1 · charge pump and decoupling (bare IC)</text>
+<text x="40" y="487" class="small">C1–C5: 100 nF ceramic at 3.3 V; verify actual IC datasheet.</text>
+<text x="41" y="525">1 C1+</text><path d="M110 520H166 M166 510V530 M176 510V530 M176 520H237" class="sym"/><text x="171" y="508" text-anchor="middle" class="small">C1</text><text x="245" y="525">3 C1−</text><text x="41" y="557">4 C2+</text><path d="M110 552H166 M166 542V562 M176 542V562 M176 552H237" class="sym"/><text x="171" y="540" text-anchor="middle" class="small">C2</text><text x="245" y="557">5 C2−</text><text x="41" y="589">2 V+</text><path d="M110 584H166 M166 574V594 M176 574V594 M176 584H237" class="sym"/><text x="171" y="572" text-anchor="middle" class="small">C3</text><text x="245" y="589">GND</text><text x="41" y="621">6 V−</text><path d="M110 616H166 M166 606V626 M176 606V626 M176 616H237" class="sym"/><text x="171" y="604" text-anchor="middle" class="small">C4</text><text x="245" y="621">GND</text><text x="41" y="653">16 VCC</text><path d="M110 648H166 M166 638V658 M176 638V658 M176 648H237" class="sym"/><text x="171" y="636" text-anchor="middle" class="small">C5</text><text x="245" y="653">GND</text>
+<text x="335" y="522" class="sub">Unused channel</text><text x="335" y="545">10 T2IN → GND</text><text x="335" y="565">8 R2IN → GND</text><text x="335" y="585">7 T2OUT → NC</text><text x="335" y="605">9 R2OUT → NC</text><text x="335" y="635" class="small">Pin 15 = common GND</text><text x="335" y="655" class="small">Pin 16 = Pico 3V3 OUT</text><text x="335" y="682" class="small">No extra capacitors for a suitable module.</text>
+<rect x="634" y="500" width="341" height="104" rx="5" fill="#f0ecf9" class="box"/><text x="650" y="524" class="sub">Optional FT232 diagnostic UART</text><text x="650" y="546">Pico pin 1 GP0 TX → FT232 RXD</text><text x="650" y="566">Pico pin 3 GND → FT232 GND</text><text x="650" y="588" class="small">115200 8N1 · 3.3 V logic · TXD/VCC not wired</text>
+<rect x="634" y="620" width="341" height="94" rx="5" fill="#fff1d7" class="box"/><text x="650" y="644" class="sub">Power precautions</text><text x="650" y="665" class="small">Disconnect external 5 V and OTG before PC flashing.</text><text x="650" y="683" class="small">Do not parallel USB and external 5 V supplies.</text><text x="650" y="701" class="small">All GND nets common; no RTS/CTS.</text>
+<text x="500" y="739" text-anchor="middle" class="small">Construction reference · verify connector pin numbering and actual module directions before powering.</text>
+</svg>
