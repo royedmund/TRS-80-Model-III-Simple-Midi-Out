@@ -90,8 +90,8 @@ def assemble(passno):
  return bytes(out)
 assemble(1);data=assemble(2)
 cmd=bytearray()
-for i in range(0,len(data),254):
- b=data[i:i+254];cmd+=bytes([1,(len(b)+2)&255])+struct.pack('<H',origin+i)+b
+for i in range(0,len(data),128):
+ b=data[i:i+128];cmd+=bytes([1,(len(b)+2)&255])+struct.pack('<H',origin+i)+b
 cmd+=bytes([2,2])+struct.pack('<H',symbols['start'])
 (root/(name+'.CMD')).write_bytes(cmd)
 i=0;recovered=bytearray()
