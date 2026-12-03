@@ -36,9 +36,9 @@ Standalone scale and raw serial CANYON.MID playback on SC-55 reported working; m
 
 [Native DIN build and interface guide](Pico2/DIN/README.md). Experimental v0.5.1, PIO TX GP10 and RX GP11; no TinyUSB host dependency. Existing PICOUSB.CMD remains the native playback client. USB source retained for historical reference only. DIN input firmware buffering and polling implemented; TRS-80 input client and physical tests pending.
 
-## Experimental independent USB host
+## Independent USB host — first working playback
 
-[PICOOTGTEST](Pico2/OTG/README.md) — native RP2350 USB host without TinyUSB, standalone descriptor and scale test plus experimental MIDIPLAY-compatible PICOOTG v0.2 player. PICODIN remains independent. Experimental, not hardware verified.
+[PICOOTGTEST](Pico2/OTG/README.md) — native RP2350 USB host without TinyUSB, standalone descriptor and scale test plus experimental MIDIPLAY-compatible PICOOTG v0.2 player. PICODIN remains independent. Standalone USB transfer test passed and audible native playback reported with v0.2.1 on 3 December 2026. [Working baseline and build instructions](Pico2/OTG/WORKING-BASELINE.md). v0.2.2 remains untested.
 
 ## Shared resources
 [Shared](Shared/) — reference source, tests and GM demos.

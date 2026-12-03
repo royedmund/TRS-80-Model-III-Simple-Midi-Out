@@ -27,3 +27,6 @@ PICOOTGTEST and PICOOTG v0.2 compiled on Windows 11 (42496 and 55808-byte UF2 re
 
 ### v0.2.2 connection diagnostic
 v0.2.1 log: no USB full-speed detection; A5 received and rejection 15 issued; two subsequent UART RX errors. Return serial path not yet confirmed. v0.2.2 starts debounce at first detected full-speed, samples speed once per loop, logs speed changes and raw SIE status periodically, blinks LED while awaiting connection. No changes to USB transfer driver, test or CMD. Check OTG adapter and regulated VBUS, reconnect LEKATO, compare standalone test on identical setup if still no speed detection. Source only, untested.
+
+## Working hardware baseline (3 December 2026)
+[Hardware checkpoint and reproducible v0.2.1 build](WORKING-BASELINE.md). Audible playback reported after a TRS-80 power cycle. Keep v0.2.1 installed; v0.2.2 on main is diagnostic development, not the verified playback version.
