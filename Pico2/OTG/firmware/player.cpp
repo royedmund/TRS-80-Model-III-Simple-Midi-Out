@@ -14,7 +14,7 @@ static LiveMidi liveMidi;
 static PacketQueue<128> liveQueue;
 static MidiPacer pacer;
 static TimingStats timing;
-static bool live=false,liveClosing=false,reportPending=false;
+static bool live=false,liveClosing=false,liveDiscard=false,liveSysexOpen=false,reportPending=false;
 static uint32_t liveOverflow=0;
 static uint64_t usbMaxUs=0;
 static uint8_t gmPart=0;
@@ -68,10 +68,12 @@ static void resetMetrics(){
 static void stop(uint8_t s){
  if(playing||live){
   cleanup=0;gentleCleanup=s==0x11;
-  terminateSysex=terminateSysex||(gmInit&&gmPart==1)||(have&&ev.status==0xf0&&pos>0);
+  terminateSysex=terminateSysex||liveSysexOpen||(gmInit&&gmPart==1)||(have&&ev.status==0xf0&&pos>0);
+  // A failed raw session must not reinterpret its remaining data as commands.
+  if(live&&!liveClosing&&s!=0x11)liveDiscard=true;
  }
  reportPending=true;
- live=liveClosing=false;liveMidi.reset();liveQueue.clear();
+ live=liveClosing=liveSysexOpen=false;liveMidi.reset();liveQueue.clear();
  playing=have=gmInit=false;gmPart=0;pos=0;upload.reset();status=s;
 #ifdef MIDI_VISUAL
  activity.clear();
@@ -122,6 +124,8 @@ static void playback(){
     timing.observe(e.due,dispatch);++events;
     late=uint32_t(timing.over10ms);
     liveQueue.pop();
+    if(e.cin==4&&e.a==0xf0)liveSysexOpen=true;
+    if(e.cin>=5&&e.cin<=7)liveSysexOpen=false;
     if(e.cin>=8&&e.cin<=14){
 #ifdef MIDI_VISUAL
      activity.observe(e.a,e.b,e.c);
@@ -157,7 +161,7 @@ static void playback(){
    #ifdef MIDI_VISUAL
    activity.observe(ev.status,ev.a,ev.n==2?ev.b:0);
 #endif
-   timing.observe(startAt+timeline.us,dispatch);late=uint32_t(timing.over10ms);
+   timing.observe(timeline.us,dispatch-startAt);late=uint32_t(timing.over10ms);
    have=false;
   }return;
  }
@@ -176,6 +180,7 @@ static void playback(){
 }
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+ if(liveDiscard){if(b==0xf4)liveDiscard=false;return;}
  if(live){
   if(b==0xf4){liveClosing=true;return;}
   if(liveClosing||!ready())return;
@@ -265,7 +270,8 @@ int main(){
   for(unsigned i=0;i<32;++i){int b=readHost();if(b<0)break;hostByte(uint8_t(b));}
   now=time_us_64();
   if((playing||upload.phase!=Upload::Idle)&&now-lastRx>3000000)stop(0x17);
-  if(live&&now-lastRx>10000000)stop(0x17);
+  if(liveDiscard&&now-lastRx>10000000)liveDiscard=false;
+  if(live&&now-lastRx>10000000){stop(0x17);liveDiscard=false;}
   // One paced packet per pass; serial commands can run between transfers.
   // Closing an empty live session must also work without a mounted device.
   if(liveClosing&&!liveQueue.front()&&!ready())stop(0x11);
@@ -273,7 +279,7 @@ int main(){
   now=time_us_64();
   // UART0 diagnostic output can block. Defer periodic and stop logs until
   // idle, after note cleanup; never print a long status line during music.
-  if(!playing&&!live&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
+  if(!playing&&!live&&!liveDiscard&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
      (reportPending||now-lastReport>=2000000)){
    if(reportPending){
     const uint64_t p95=timing.p95UpperUs();
@@ -288,6 +294,6 @@ int main(){
    lastReport=now;
    printf("USB=%u state=%02x used=%lu events=%lu late=%lu skipped=%lu packets=%lu errors=%lu cleanup=%u ready=%u uartRx=%lu handshakes=%lu uartFault=%lu speed=%d SIE=%08lx\n",unsigned(mounted),unsigned(status),(unsigned long)upload.used,(unsigned long)events,(unsigned long)late,(unsigned long)skipped,(unsigned long)otg_packets(),(unsigned long)otg_failures(),cleanup,unsigned(ready()),(unsigned long)hostBytes,(unsigned long)handshakes,(unsigned long)uartFaults,int(hcd_port_speed()),(unsigned long)hcd_status_raw());
   }
-  gpio_put(PICO_DEFAULT_LED_PIN,ready()&&cleanup==80&&!liveClosing ? true : !attached && ((now/250000)&1));
+  gpio_put(PICO_DEFAULT_LED_PIN,ready()&&cleanup==80&&!liveClosing&&!liveDiscard ? true : !attached && ((now/250000)&1));
  }
 }
