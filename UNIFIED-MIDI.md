@@ -23,6 +23,10 @@ One active host session at a time; USB MIDI IN and OUT can run concurrently with
 - Keep 19200 8N1 as the standard, 9600 compatibility. At 19200 the wire limit is 1920 bytes/s each direction before framing. Existing 128-byte blocks with 3-byte overhead and one ACK have theoretical payload ceiling about 1876 bytes/s ignoring turnaround and host costs. Known hardware checkpoint about 1569 bytes/s. Optimize host CRC, FreHD reads, ACK turnaround and optional negotiated larger blocks only after measuring bottlenecks; do not confuse upload speed with note jitter.
 - USB/DIN output remains paced to the actual adapter and synthesizer capacity. USB full-speed alone does not remove DIN's 31250 baud limit. Keep cable 0 initially.
 
+## Development status
+
+Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SCHEDULER.md). Nonblocking software pacing, live FIFO and instrumentation implemented; cross-build and physical benchmarking pending. Stages 2–6 remain planned.
+
 ## Proposed v0.5+ development phases (not released)
 
 1. Shared scheduler instrumentation: record scheduled vs actual USB dispatch time, max/percentile lateness, queue high-water mark, overrun and underrun counts. Avoid unnecessary blocking waits and diagnostic logging in the hot path. Compare against baseline with identical files and settings.

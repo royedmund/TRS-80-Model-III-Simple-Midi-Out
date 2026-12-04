@@ -1,0 +1,14 @@
+name: Host MIDI tests
+on: [push, pull_request]
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Pico2/OTG/firmware
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -std=c++17 -Wall -Wextra -Werror -pedantic test_scheduler.cpp -o /tmp/test_scheduler && /tmp/test_scheduler
+      - run: g++ -std=c++17 -Wall -Wextra -Werror test_live_midi.cpp -o /tmp/test_live && /tmp/test_live
+      - run: g++ -std=c++17 -Wall -Wextra -Werror test_visual.cpp -o /tmp/test_visual && /tmp/test_visual
+      - run: cc -std=c11 -Wall -Wextra -Werror midi_desc.c test_midi_desc.c -o /tmp/test_desc && /tmp/test_desc

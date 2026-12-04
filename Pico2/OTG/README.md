@@ -1,5 +1,7 @@
 # PICOOTG — native RP2350 USB MIDI host
 
+Current experimental source: [v0.5.0-alpha.1 shared scheduler](SCHEDULER.md). Use Visual as the single operational target for all applications; preserve the known-working UF2. MIDI IN and Clock are not yet implemented.
+
 PICOOTGTEST and PICOOTG share the register-based USB host driver derived from Dave Robins' MIT-licensed [usbmsc](https://github.com/evaderkrub/usbmsc/tree/13ad9c4671186c3cc94f2ac5fa1ae935324d3607). See [license](firmware/LICENSE-usbmsc).
 
 | Target | Status |
@@ -7,7 +9,7 @@ PICOOTGTEST and PICOOTG share the register-based USB host driver derived from Da
 | PICOOTGTEST v0.2 | 32 successful USB transfers, zero errors |
 | PICOOTG v0.2.1 | Audible hardware playback reported |
 | PICOOTG v0.2.2 | Current diagnostic source; hardware test pending |
-| PICOOTGV v0.4 | Optional 16-channel visualisation; build and hardware validation pending |
+| PICOOTGV v0.5.0-alpha.1 | Shared scheduler, live queue, visualisation; build and hardware validation pending |
 
 [Working baseline](WORKING-BASELINE.md). Keep the working v0.2.1 UF2 backed up.
 
@@ -77,7 +79,7 @@ cd .\Pico2\OTG\firmware
 explorer .\build-19200
 ```
 
-Output: `build-19200\PICOOTGV.uf2`. The script reports the file and SHA-256 hash. Keep a separate backup of the known-working UF2 before building with -Clean or flashing. The optional Visual target uses the current v0.2.2 player source, not the verified v0.2.1 binary.
+Output: `build-19200\PICOOTGV.uf2`. The script reports the file and SHA-256 hash. Keep a separate backup of the known-working UF2 before building with -Clean or flashing. The Visual target uses current v0.5.0-alpha.1 source, not the verified v0.2.1 binary.
 
 Disconnect external VBUS power and the OTG adapter. Hold BOOTSEL while connecting the Pico 2 to the PC, release it, and copy PICOOTGV.uf2 to the BOOTSEL drive. Disconnect the PC USB cable before restoring OTG and external power.
 
@@ -87,7 +89,7 @@ Monitor UART0 through the existing 3.3 V FT232 connection:
 python -m serial.tools.miniterm COM12 115200 --raw
 ```
 
-Replace COM12 if necessary. Expected banner: `PICOOTGV v0.4 visual telemetry/live MIDI baud=19200`. Wait for USB enumeration and a solid ready LED.
+Replace COM12 if necessary. Expected banner: `PICOOTGV v0.5.0-alpha.1 unified scheduler baud=19200`. Wait for USB enumeration and a solid ready LED.
 
 Copy [MIDITRAK.CMD](../../MIDITRAK/MIDITRAK.CMD) to FreHD SD and run:
 
