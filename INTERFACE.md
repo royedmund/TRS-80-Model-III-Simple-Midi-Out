@@ -1,17 +1,19 @@
 # Shared MIDI interface — Model III
 
-[Unified MIDI coprocessor development specification](UNIFIED-MIDI.md): one operational Pico 2 firmware for file playback, games and bidirectional Orchestra. See the [scheduler checkpoint](Pico2/OTG/SCHEDULER.md) for v0.5.0-alpha.1. Legacy wire protocol is unchanged; MIDI Clock and MIDI IN remain pending.
+> **Development freeze:** Universal Pico 2 v0.5 development has moved to [Orchestra MIDI](https://github.com/royedmund/TRS-80-Model-III-Orchestra-Midi/blob/main/FIRMWARE-DEVELOPMENT.md). This repository retains the pre-alpha v0.4 source and existing file-player clients until Orchestra is stable and all compatibility checks pass. The known-working hardware checkpoint remains v0.2.1; v0.4 is experimental. No firmware promotion yet.
+
+[Unified MIDI coprocessor development specification](UNIFIED-MIDI.md): one operational Pico 2 firmware for file playback, games and bidirectional Orchestra. Proposed features are not yet implemented; the protocol below describes the current v0.4 source.
 
 The only supported hardware for project development is the [Pico 2 native USB OTG interface](Pico2/OTG/README.md): Model III RS-232, bidirectional MAX3232 at 3.3 V, Pico UART1 GP4/GP5, USB MIDI 1.0 adapter, sound module. Default 19200 8N1 (9600 build also available). Use a matching firmware baud. Preserve the hardware-tested UF2.
 
 ## File playback
 MIDIPLAY and MIDITRAK use the existing SMF upload protocol (A5, length, CRC16, 128-byte blocks, 50 play, 3F status, 18 cancel). No changes to their CMD files. MIDITRAK optionally uses 56/57 telemetry.
 
-## Live audio (v0.5.0-alpha.1 experimental)
+## Live audio (v0.4 experimental)
 For games, native score players and other applications:
 - With file playback idle and Pico ready, send one byte 58h to enter live mode. No response is sent. Do not send 58h as an in-session command; it is ordinary MIDI data in this mode.
 - Stream channel voice bytes, including running status. Complete universal GM1/GM2 System On messages are supported. Other SysEx and system messages are ignored. No automatic GM reset in live mode.
-- Send F4h to close the live session after application note-offs. This private byte is intercepted even mid-message; queued events drain in order, then normal cleanup follows. The bounded 128-packet queue aborts on overflow. Allow cleanup/ready LED before opening a file player. FEh is an optional keepalive and not forwarded. Ten seconds without input closes the session and releases notes. Do not run two clients simultaneously.
+- Send F4h to close the live session after application note-offs. This private byte is intercepted even mid-message; normal cleanup follows. Allow cleanup/ready LED before opening a file player. FEh is an optional keepalive and not forwarded. Ten seconds without input closes the session and releases notes. Do not run two clients simultaneously.
 - Live mode is one-way and does not acknowledge delivery; no cable detection at the TRS-80. Keep message density within the paced USB MIDI output capacity. A USB fault may require reconnect and synth panic.
 - After a client crashes, wait at least ten seconds without serial traffic, or reset the Pico before launching another client.
 

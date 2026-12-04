@@ -1,5 +1,7 @@
 # TRS-80 Model III — MIDIPLAY & PICOOTG
 
+> **Development freeze:** Universal Pico 2 v0.5 development has moved to [Orchestra MIDI](https://github.com/royedmund/TRS-80-Model-III-Orchestra-Midi/blob/main/FIRMWARE-DEVELOPMENT.md). This repository retains the pre-alpha v0.4 source and existing file-player clients until Orchestra is stable and all compatibility checks pass. The known-working hardware checkpoint remains v0.2.1; v0.4 is experimental. No firmware promotion yet.
+
 General MIDI Level 1 playback on a 48 KB TRS-80 Model III running LDOS 5.3.1 with FreHD. The Raspberry Pi Pico 2 acts as a native USB MIDI host and real-time MIDI coprocessor.
 
 First audible end-to-end playback reported on 3 December 2026 with PICOOTG v0.2.1, a LEKATO USB MIDI adapter and Roland SC-55. The current v0.4 firmware adds live MIDI for games and native score players to the v0.2.2 diagnostic source; the Visual target also supports MIDITRAK telemetry. This new firmware is not yet cross-compiled or hardware verified. Preserve the working UF2; see the [working baseline](Pico2/OTG/WORKING-BASELINE.md) for the exact source revision.

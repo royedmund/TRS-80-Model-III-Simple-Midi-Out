@@ -1,5 +1,7 @@
 # Unified Pico 2 MIDI coprocessor — development specification
 
+> **Development freeze:** Universal Pico 2 v0.5 development has moved to [Orchestra MIDI](https://github.com/royedmund/TRS-80-Model-III-Orchestra-Midi/blob/main/FIRMWARE-DEVELOPMENT.md). This repository retains the pre-alpha v0.4 source and existing file-player clients until Orchestra is stable and all compatibility checks pass. The known-working hardware checkpoint remains v0.2.1; v0.4 is experimental. No firmware promotion yet.
+
 ## Goal
 
 One operational RP2350 USB OTG firmware (PICOOTGV.uf2) for every TRS-80 Model III application: dedicated high-throughput SMF playback, responsive gaming audio, and bidirectional Orchestra composition/playback. Retain diagnostic and historical builds for recovery/testing, not separate application firmware. No Nano or alternative hardware backend. Current physical baseline v0.2.1 and current source v0.4 remain unchanged by this specification.
@@ -22,10 +24,6 @@ One active host session at a time; USB MIDI IN and OUT can run concurrently with
 - Use fixed-capacity buffers with explicit memory budget (256 KiB file arena retained initially; bounded input/output queues, counters, and no dynamic allocation in the timing path).
 - Keep 19200 8N1 as the standard, 9600 compatibility. At 19200 the wire limit is 1920 bytes/s each direction before framing. Existing 128-byte blocks with 3-byte overhead and one ACK have theoretical payload ceiling about 1876 bytes/s ignoring turnaround and host costs. Known hardware checkpoint about 1569 bytes/s. Optimize host CRC, FreHD reads, ACK turnaround and optional negotiated larger blocks only after measuring bottlenecks; do not confuse upload speed with note jitter.
 - USB/DIN output remains paced to the actual adapter and synthesizer capacity. USB full-speed alone does not remove DIN's 31250 baud limit. Keep cable 0 initially.
-
-## Development status
-
-Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SCHEDULER.md). Nonblocking software pacing, live FIFO and instrumentation implemented; cross-build and physical benchmarking pending. Stages 2–6 remain planned.
 
 ## Proposed v0.5+ development phases (not released)
 
