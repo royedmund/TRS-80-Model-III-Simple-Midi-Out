@@ -1,5 +1,7 @@
 # Shared MIDI interface — Model III
 
+[Unified MIDI coprocessor development specification](UNIFIED-MIDI.md): one operational Pico 2 firmware for file playback, games and bidirectional Orchestra. Proposed features are not yet implemented; the protocol below describes the current v0.4 source.
+
 The only supported hardware for project development is the [Pico 2 native USB OTG interface](Pico2/OTG/README.md): Model III RS-232, bidirectional MAX3232 at 3.3 V, Pico UART1 GP4/GP5, USB MIDI 1.0 adapter, sound module. Default 19200 8N1 (9600 build also available). Use a matching firmware baud. Preserve the hardware-tested UF2.
 
 ## File playback
